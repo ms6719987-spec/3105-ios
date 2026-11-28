@@ -200,6 +200,8 @@ private extension AppSection {
 private struct RoyalDashboardView: View {
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
+    @State private var catalogSearch = ""
+    @State private var catalogSettings = false
 
     @State private var matchingAssetFiles: [URL] = []
     @State private var bundledHSFiles: [URL] = []
@@ -297,18 +299,19 @@ private struct RoyalDashboardView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.035, green: 0, blue: 0.007).ignoresSafeArea()
+            Color.black.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: 20) {
+                    catalogHeader
                     statusPanel
                     categoryPanel
-                    launchPanel
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 16)
                 .padding(.top, 20)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { hsVipsBottomButton }
+        .sheet(isPresented: $catalogSettings) { SettingsView() }
         .preferredColorScheme(.dark)
         .onAppear { prepareBundledImports() }
         .onChange(of: patchStore.isBusy) { busy in
@@ -347,28 +350,25 @@ private struct RoyalDashboardView: View {
         }
     }
 
+    private var catalogHeader: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "flame.fill").font(.system(size: 27, weight: .black)).foregroundStyle(red)
+            VStack(alignment: .leading, spacing: 3) {
+                (Text("EXTERNAL ").foregroundColor(.white) + Text("DO D").foregroundColor(red)).font(.system(size: 20, weight: .black))
+                Text("SEU PAINEL • SUA IDENTIDADE").font(.system(size: 8, weight: .semibold)).tracking(2).foregroundStyle(.gray)
+            }
+            Spacer()
+            Button { catalogSettings = true } label: { Image(systemName: "gearshape").foregroundStyle(.white).padding(10) }.buttonStyle(.plain)
+        }.padding(.vertical, 10)
+    }
+
     private var hsVipsBottomButton: some View {
-        VStack(spacing: 3) {
-            Image(systemName: "flame.fill")
-                .font(.system(size: 14, weight: .bold))
-            Text("HS VIPS")
-                .font(.custom("Montserrat-Bold", size: 10))
-                .tracking(0.6)
-        }
-        .foregroundStyle(Color(red: 1.0, green: 0.32, blue: 0.37))
-        .frame(width: 98, height: 57)
-        .background(Color(red: 0.23, green: 0.19, blue: 0.20),
-                    in: RoundedRectangle(cornerRadius: 29, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 29, style: .continuous)
-                .stroke(Color(red: 0.35, green: 0.27, blue: 0.29), lineWidth: 1.5)
-        }
-        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
-        .frame(maxWidth: .infinity)
-        .padding(.top, 5)
-        .padding(.bottom, 4)
-        .background(Color.clear)
-        .accessibilityLabel("HS VIPS")
+        Label("HS VIPS", systemImage: "flame.fill")
+            .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+            .frame(maxWidth: .infinity).frame(height: 44)
+            .background(Color.black)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(outline.opacity(0.5)))
+            .padding(.horizontal, 16).padding(.vertical, 6).background(Color.black)
     }
 
     private var iphoneModelName: String {
@@ -409,7 +409,7 @@ private struct RoyalDashboardView: View {
     private var statusPanel: some View {
         VStack(spacing: 18) {
             HStack {
-                Text("STATUS DO DISPOSITIVO").font(.custom("Montserrat-Bold", size: 17)).tracking(2)
+                Label("STATUS DO IPHONE", systemImage: "iphone").font(.system(size: 14, weight: .heavy))
                 Spacer()
                 Circle().fill(red).frame(width: 9, height: 9)
             }
@@ -420,8 +420,8 @@ private struct RoyalDashboardView: View {
             statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
         }
         .padding(20)
-        .background(panel, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private func statusRow(_ symbol: String, _ label: String, _ value: String, _ tint: Color) -> some View {
@@ -434,26 +434,27 @@ private struct RoyalDashboardView: View {
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(tint.opacity(0.35)))
             Text(label).foregroundStyle(.gray)
             Spacer(minLength: 4)
-            Text(value).font(.custom("Montserrat-Bold", size: 15))
+            Text(value).font(.system(size: 14, weight: .heavy))
                 .foregroundStyle(label == "Suporte" ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
     private var categoryPanel: some View {
         VStack(alignment: .leading, spacing: 22) {
-            heading("bolt.fill", "CATEGORIAS ONLINE")
+            heading("square.grid.2x2.fill", "EXPLORAR CATÁLOGO")
+            HStack { Image(systemName: "magnifyingglass").foregroundStyle(.gray); TextField("Buscar nesta categoria", text: $catalogSearch).font(.system(size: 13)) }.padding(12).background(Color.black, in: RoundedRectangle(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.09)))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(categories, id: \.0) { item in
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
-                        VStack(spacing: 7) {
+                        HStack(spacing: 5) {
                             Image(systemName: item.1).font(.system(size: 19, weight: .bold))
                             Text(item.0).font(.custom("Montserrat-Bold", size: 10))
                                 .tracking(0.5).lineLimit(1).minimumScaleFactor(0.65)
                         }
                         .foregroundStyle(selectedCategory == item.0 ? .white : .gray)
-                        .frame(maxWidth: .infinity).frame(height: 70)
-                        .background(selectedCategory == item.0 ? red : .black, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(selectedCategory == item.0 ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
+                        .frame(maxWidth: .infinity).frame(height: 42)
+                        .background(selectedCategory == item.0 ? red : .black, in: Capsule())
+                        .overlay(Capsule().stroke(selectedCategory == item.0 ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
                     }.buttonStyle(.plain)
                 }
             }
@@ -465,7 +466,7 @@ private struct RoyalDashboardView: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 36)
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(listedFiles) { file in
+                        ForEach(listedFiles.filter { catalogSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(catalogSearch) }) { file in
                             Button {
                                 activateListedFile(file)
                             } label: {
@@ -473,12 +474,12 @@ private struct RoyalDashboardView: View {
                                     Image(systemName: "flame.fill")
                                         .font(.system(size: 17, weight: .bold))
                                         .foregroundStyle(red)
-                                        .frame(width: 50, height: 50)
+                                        .frame(width: 44, height: 44)
                                         .background(Color(red: 0.13, green: 0.015, blue: 0.025), in: RoundedRectangle(cornerRadius: 11))
                                         .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.custom("Montserrat-Bold", size: 15))
+                                            .font(.system(size: 14, weight: .heavy))
                                             .foregroundStyle(.white)
                                             .lineLimit(3)
                                             .multilineTextAlignment(.leading)
@@ -498,8 +499,8 @@ private struct RoyalDashboardView: View {
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .frame(minHeight: 70, alignment: .center)
-                                .background(Color.black, in: RoundedRectangle(cornerRadius: 24))
-                                .overlay(RoundedRectangle(cornerRadius: 24).stroke(outline.opacity(0.75), lineWidth: 1))
+                                .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(LinearGradient(colors: [red.opacity(0.65), .black, red.opacity(0.3)], startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: 1.5))
                             }
                             .buttonStyle(.plain)
                             .disabled(activationBusy)
@@ -514,8 +515,8 @@ private struct RoyalDashboardView: View {
 
         }
         .padding(20)
-        .background(panel, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.08), lineWidth: 1))
         .onAppear { refreshAssetFiles() }
     }
 
@@ -689,8 +690,8 @@ private struct RoyalDashboardView: View {
             }
         }
         .padding(16)
-        .background(panel, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private func launchButton(_ title: String) -> some View {
@@ -714,11 +715,11 @@ private struct RoyalDashboardView: View {
     private func heading(_ symbol: String, _ title: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 17, weight: .bold))
-                .foregroundStyle(red).frame(width: 55, height: 55)
+                .foregroundStyle(red).frame(width: 40, height: 40)
                 .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 17))
                 .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline))
-            Text(title).font(.custom("Montserrat-Bold", size: 18))
-                .tracking(2).foregroundStyle(.white).minimumScaleFactor(0.7)
+            Text(title).font(.system(size: 14, weight: .heavy))
+                .tracking(0.3).foregroundStyle(.white).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             Circle().fill(red).frame(width: 8, height: 8)
         }
