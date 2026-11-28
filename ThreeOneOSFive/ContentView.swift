@@ -358,13 +358,11 @@ private struct RoyalDashboardView: View {
         }
         .foregroundStyle(Color(red: 1.0, green: 0.32, blue: 0.37))
         .frame(width: 98, height: 57)
-        .background(Color(red: 0.23, green: 0.19, blue: 0.20),
-                    in: RoundedRectangle(cornerRadius: 29, style: .continuous))
+        .background(Color.clear)
         .overlay {
             RoundedRectangle(cornerRadius: 29, style: .continuous)
                 .stroke(Color(red: 0.35, green: 0.27, blue: 0.29), lineWidth: 1.5)
         }
-        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
         .frame(maxWidth: .infinity)
         .padding(.top, 5)
         .padding(.bottom, 4)
