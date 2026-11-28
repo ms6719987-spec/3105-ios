@@ -526,7 +526,23 @@ private struct RoyalDashboardView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .frame(minHeight: 70, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 24))
-                                .overlay(RoundedRectangle(cornerRadius: 24).stroke(outline.opacity(0.75), lineWidth: 1))
+                                .overlay {
+                                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                                        let angle = Angle.degrees(timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3) * 120)
+                                        let led = AngularGradient(
+                                            gradient: Gradient(stops: [
+                                                .init(color: .red.opacity(0.25), location: 0),
+                                                .init(color: .red.opacity(0.25), location: 0.65),
+                                                .init(color: .red, location: 0.86),
+                                                .init(color: Color(red: 1, green: 0.18, blue: 0.18), location: 0.92),
+                                                .init(color: .red.opacity(0.25), location: 1)
+                                            ]), center: .center, angle: angle)
+                                        RoundedRectangle(cornerRadius: 24)
+                                            .strokeBorder(led, lineWidth: 2)
+                                            .shadow(color: .red.opacity(0.65), radius: 3)
+                                    }
+                                    .allowsHitTesting(false)
+                                }
                             }
                             .buttonStyle(.plain)
                             .disabled(activationBusy)
