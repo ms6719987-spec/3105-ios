@@ -440,20 +440,20 @@ private struct RoyalDashboardView: View {
     }
 
     private var categoryPanel: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 14) {
             heading("bolt.fill", "CATEGORIAS ONLINE")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(categories, id: \.0) { item in
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
-                        VStack(spacing: 7) {
-                            Image(systemName: item.1).font(.system(size: 19, weight: .bold))
-                            Text(item.0).font(.custom("Montserrat-Bold", size: 10))
+                        VStack(spacing: 4) {
+                            Image(systemName: item.1).font(.system(size: 15, weight: .bold))
+                            Text(item.0).font(.custom("Montserrat-Bold", size: 9))
                                 .tracking(0.5).lineLimit(1).minimumScaleFactor(0.65)
                         }
                         .foregroundStyle(selectedCategory == item.0 ? .white : .gray)
-                        .frame(maxWidth: .infinity).frame(height: 70)
-                        .background(selectedCategory == item.0 ? red : .black, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(selectedCategory == item.0 ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
+                        .frame(width: 76, height: 46)
+                        .background(selectedCategory == item.0 ? red : .black, in: RoundedRectangle(cornerRadius: 11))
+                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(selectedCategory == item.0 ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
                     }.buttonStyle(.plain)
                 }
             }
@@ -478,9 +478,12 @@ private struct RoyalDashboardView: View {
                                         .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.custom("Montserrat-Bold", size: 15))
+                                            .font(.custom("Montserrat-Bold", size: 11))
                                             .foregroundStyle(.white)
-                                            .lineLimit(3)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.45)
+                                            .allowsTightening(true)
+                                            .layoutPriority(1)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(selectedCategory)
@@ -499,7 +502,23 @@ private struct RoyalDashboardView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .frame(minHeight: 70, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 24))
-                                .overlay(RoundedRectangle(cornerRadius: 24).stroke(outline.opacity(0.75), lineWidth: 1))
+                                .overlay {
+                                    TimelineView(.animation) { timeline in
+                                        let angle = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3) * 120
+                                        let led = AngularGradient(
+                                            gradient: Gradient(stops: [
+                                                .init(color: red.opacity(0.15), location: 0),
+                                                .init(color: red.opacity(0.15), location: 0.72),
+                                                .init(color: red, location: 0.94),
+                                                .init(color: red.opacity(0.15), location: 1)
+                                            ]), center: .center, angle: .degrees(angle))
+                                        RoundedRectangle(cornerRadius: 24)
+                                            .strokeBorder(red.opacity(0.65), lineWidth: 1)
+                                            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(led, lineWidth: 2).blur(radius: 3))
+                                            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(led, lineWidth: 2))
+                                    }
+                                    .allowsHitTesting(false)
+                                }
                             }
                             .buttonStyle(.plain)
                             .disabled(activationBusy)
