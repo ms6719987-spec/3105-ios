@@ -358,7 +358,7 @@ private struct RoyalDashboardView: View {
         HStack(spacing: 10) {
             catalogLogo.frame(width: 48, height: 42)
             VStack(alignment: .leading, spacing: 3) {
-                (Text("EXTERNAL").foregroundColor(red) + Text(" DO D").foregroundColor(.white)).font(.system(size: 19, weight: .black, design: .rounded))
+
                 Text("SEU PAINEL • SUA IDENTIDADE").font(.system(size: 8, weight: .semibold)).tracking(1.8).foregroundStyle(.gray)
             }
             Spacer()
@@ -481,9 +481,12 @@ private struct RoyalDashboardView: View {
                                 activateListedFile(file)
                             } label: {
                                 HStack(spacing: 9) {
-                                    catalogLogo.frame(width: 46, height: 46)
-                                        .background(Color.black, in: RoundedRectangle(cornerRadius: 11))
-                                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline.opacity(0.6)))
+                                    Image(systemName: "flame.fill")
+                                        .font(.system(size: 17, weight: .bold))
+                                        .foregroundStyle(red)
+                                        .frame(width: 46, height: 46)
+                                        .background(Color(red: 0.13, green: 0.015, blue: 0.025), in: RoundedRectangle(cornerRadius: 11))
+                                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
                                             .font(.system(size: 14, weight: .heavy))
@@ -507,7 +510,7 @@ private struct RoyalDashboardView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .frame(minHeight: 78, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(LinearGradient(colors: [red.opacity(0.65), .black, red.opacity(0.3)], startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: 1.5))
+                                .overlay(CatalogOrbitBorder(tint: red).allowsHitTesting(false))
                             }
                             .buttonStyle(.plain)
                             .disabled(activationBusy)
@@ -729,6 +732,31 @@ private struct RoyalDashboardView: View {
                 .tracking(0.3).foregroundStyle(.white).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             Circle().fill(red).frame(width: 6, height: 6).shadow(color: red, radius: 5)
+        }
+    }
+}
+
+
+private struct CatalogOrbitBorder: View {
+    let tint: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
+            let angle = reduceMotion ? 0.0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) * 120.0
+            let gradient = AngularGradient(
+                gradient: Gradient(stops: [
+                    .init(color: tint.opacity(0.48), location: 0),
+                    .init(color: tint.opacity(0.48), location: 0.67),
+                    .init(color: tint.opacity(0.45), location: 0.83),
+                    .init(color: tint, location: 0.94),
+                    .init(color: Color(red: 1, green: 0.03, blue: 0.05), location: 0.97),
+                    .init(color: tint.opacity(0.48), location: 1)
+                ]), center: .center, angle: .degrees(angle))
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(tint.opacity(0.85), lineWidth: 1.5)
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(gradient, lineWidth: 2).blur(radius: 3))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(gradient, lineWidth: 1.5))
         }
     }
 }
