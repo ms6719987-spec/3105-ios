@@ -200,6 +200,7 @@ private extension AppSection {
 private struct RoyalDashboardView: View {
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
+    @State private var hsSearch = ""
 
     @State private var matchingAssetFiles: [URL] = []
     @State private var bundledHSFiles: [URL] = []
@@ -439,33 +440,59 @@ private struct RoyalDashboardView: View {
         }
     }
 
+    private var searchedHSFiles: [ListedFile] {
+        let query = hsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        return listedFiles.filter { query.isEmpty || $0.name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+
+    private var hsSearchBar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.gray)
+            TextField("Buscar nesta categoria", text: $hsSearch)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.white)
+                .autocorrectionDisabled()
+            if !hsSearch.isEmpty {
+                Button { hsSearch = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.gray)
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
     private var categoryPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
             heading("bolt.fill", "CATEGORIAS ONLINE")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            hsSearchBar
+            HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: item.1).font(.system(size: 15, weight: .bold))
-                            Text(item.0).font(.custom("Montserrat-Bold", size: 9))
-                                .tracking(0.5).lineLimit(1).minimumScaleFactor(0.65)
+                        HStack(spacing: 8) {
+                            Image(systemName: item.1).font(.system(size: 13, weight: .bold))
+                            Text(item.0).font(.system(size: 12, weight: .bold))
+                                .lineLimit(1).minimumScaleFactor(0.75)
                         }
-                        .foregroundStyle(selectedCategory == item.0 ? .white : .gray)
-                        .frame(width: 76, height: 46)
-                        .background(selectedCategory == item.0 ? red : .black, in: RoundedRectangle(cornerRadius: 11))
-                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(selectedCategory == item.0 ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
+                        .foregroundStyle(selectedCategory == item.0 ? Color.white : Color.gray)
+                        .padding(.horizontal, 12)
+                        .frame(height: 46)
+                        .frame(maxWidth: item.0 == "FF NORMAL" ? .infinity : nil)
+                        .background(selectedCategory == item.0 ? Color.red : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
-                if listedFiles.isEmpty {
-                    Text("Nenhum arquivo .3105 disponível para \(selectedCategory).")
+                if searchedHSFiles.isEmpty {
+                    Text(hsSearch.isEmpty ? "Nenhum arquivo .3105 disponível para \(selectedCategory)." : "Nenhum arquivo encontrado.")
                         .foregroundStyle(.gray).font(.system(size: 13))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.vertical, 36)
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(listedFiles) { file in
+                        ForEach(searchedHSFiles) { file in
                             Button {
                                 activateListedFile(file)
                             } label: {
@@ -478,12 +505,9 @@ private struct RoyalDashboardView: View {
                                         .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.custom("Montserrat-Bold", size: 11))
+                                            .font(.custom("Montserrat-Bold", size: 15))
                                             .foregroundStyle(.white)
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.45)
-                                            .allowsTightening(true)
-                                            .layoutPriority(1)
+                                            .lineLimit(3)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(selectedCategory)
@@ -502,23 +526,7 @@ private struct RoyalDashboardView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .frame(minHeight: 70, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 24))
-                                .overlay {
-                                    TimelineView(.animation) { timeline in
-                                        let angle = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3) * 120
-                                        let led = AngularGradient(
-                                            gradient: Gradient(stops: [
-                                                .init(color: red.opacity(0.15), location: 0),
-                                                .init(color: red.opacity(0.15), location: 0.72),
-                                                .init(color: red, location: 0.94),
-                                                .init(color: red.opacity(0.15), location: 1)
-                                            ]), center: .center, angle: .degrees(angle))
-                                        RoundedRectangle(cornerRadius: 24)
-                                            .strokeBorder(red.opacity(0.65), lineWidth: 1)
-                                            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(led, lineWidth: 2).blur(radius: 3))
-                                            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(led, lineWidth: 2))
-                                    }
-                                    .allowsHitTesting(false)
-                                }
+                                .overlay(RoundedRectangle(cornerRadius: 24).stroke(outline.opacity(0.75), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                             .disabled(activationBusy)
