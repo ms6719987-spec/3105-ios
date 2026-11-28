@@ -301,13 +301,13 @@ private struct RoyalDashboardView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 24) {
                     catalogHeader
                     statusPanel
                     categoryPanel
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.top, 12)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { hsVipsBottomButton }
@@ -350,24 +350,29 @@ private struct RoyalDashboardView: View {
         }
     }
 
+    private var catalogLogo: some View {
+        Image("CatalogEmblem").resizable().scaledToFit()
+    }
+
     private var catalogHeader: some View {
         HStack(spacing: 10) {
-            Image(systemName: "flame.fill").font(.system(size: 27, weight: .black)).foregroundStyle(red)
+            catalogLogo.frame(width: 48, height: 42)
             VStack(alignment: .leading, spacing: 3) {
-                (Text("EXTERNAL ").foregroundColor(.white) + Text("DO D").foregroundColor(red)).font(.system(size: 20, weight: .black))
-                Text("SEU PAINEL • SUA IDENTIDADE").font(.system(size: 8, weight: .semibold)).tracking(2).foregroundStyle(.gray)
+                (Text("EXTERNAL").foregroundColor(red) + Text(" DO D").foregroundColor(.white)).font(.system(size: 19, weight: .black, design: .rounded))
+                Text("SEU PAINEL • SUA IDENTIDADE").font(.system(size: 8, weight: .semibold)).tracking(1.8).foregroundStyle(.gray)
             }
             Spacer()
-            Button { catalogSettings = true } label: { Image(systemName: "gearshape").foregroundStyle(.white).padding(10) }.buttonStyle(.plain)
-        }.padding(.vertical, 10)
+            Button { catalogSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 18)).foregroundStyle(.white).padding(8) }.buttonStyle(.plain)
+        }.padding(12).frame(height: 74)
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(red.opacity(0.18)))
     }
 
     private var hsVipsBottomButton: some View {
         Label("HS VIPS", systemImage: "flame.fill")
             .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-            .frame(maxWidth: .infinity).frame(height: 44)
+            .frame(maxWidth: .infinity).frame(height: 48)
             .background(Color.black)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(outline.opacity(0.5)))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline.opacity(0.7)))
             .padding(.horizontal, 16).padding(.vertical, 6).background(Color.black)
     }
 
@@ -407,21 +412,25 @@ private struct RoyalDashboardView: View {
     }
 
     private var statusPanel: some View {
-        VStack(spacing: 18) {
-            HStack {
-                Label("STATUS DO IPHONE", systemImage: "iphone").font(.system(size: 14, weight: .heavy))
+        VStack(alignment: .leading, spacing: 14) {
+            heading("iphone", "STATUS DO IPHONE")
+            HStack(spacing: 16) {
+                Image(systemName: "iphone").font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 44, height: 54).background(red.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("DISPOSITIVO").font(.system(size: 10, weight: .bold)).tracking(2).foregroundStyle(.gray)
+                    Text(iphoneModelName).font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                    Text("iOS \(UIDevice.current.systemVersion)").font(.system(size: 12)).foregroundStyle(.gray)
+                }
                 Spacer()
-                Circle().fill(red).frame(width: 9, height: 9)
             }
-            statusRow("iphone.gen3", "Device", iphoneModelName, red)
-            Button { showSupport = true } label: {
-                statusRow("checkmark.seal.fill", "Suporte", dispositivoSuportado ? "SUPORTADO" : "NÃO SUPORTADO", dispositivoSuportado ? .green : .red)
-            }.buttonStyle(.plain)
-            statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
+            Divider().overlay(Color.white.opacity(0.06))
+            statusRow("checkmark.shield.fill", "Suporte", dispositivoSuportado ? "Suportado" : "Não suportado", dispositivoSuportado ? .green : .red)
+            statusRow("key.fill", "Version", "iOS \(UIDevice.current.systemVersion)", red)
         }
         .padding(20)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.08), lineWidth: 1))
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.white.opacity(0.09)))
     }
 
     private func statusRow(_ symbol: String, _ label: String, _ value: String, _ tint: Color) -> some View {
@@ -429,18 +438,18 @@ private struct RoyalDashboardView: View {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(tint)
-                .frame(width: 53, height: 53)
+                .frame(width: 38, height: 38)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(tint.opacity(0.35)))
-            Text(label).foregroundStyle(.gray)
+            Text(label).font(.system(size: 12)).foregroundStyle(.gray)
             Spacer(minLength: 4)
             Text(value).font(.system(size: 14, weight: .heavy))
-                .foregroundStyle(label == "Suporte" ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
     private var categoryPanel: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 18) {
             heading("square.grid.2x2.fill", "EXPLORAR CATÁLOGO")
             HStack { Image(systemName: "magnifyingglass").foregroundStyle(.gray); TextField("Buscar nesta categoria", text: $catalogSearch).font(.system(size: 13)) }.padding(12).background(Color.black, in: RoundedRectangle(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.09)))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
@@ -453,12 +462,13 @@ private struct RoyalDashboardView: View {
                         }
                         .foregroundStyle(selectedCategory == item.0 ? .white : .gray)
                         .frame(maxWidth: .infinity).frame(height: 42)
-                        .background(selectedCategory == item.0 ? red : .black, in: Capsule())
-                        .overlay(Capsule().stroke(selectedCategory == item.0 ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
+                        .background(selectedCategory == item.0 ? Color.red : Color.white.opacity(0.055), in: Capsule())
+                        
                     }.buttonStyle(.plain)
                 }
             }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
+                HStack { Text(selectedCategory).font(.system(size: 11, weight: .bold)); Spacer(); Text("\(listedFiles.count) itens").font(.system(size: 11)) }.foregroundStyle(.gray)
                 if listedFiles.isEmpty {
                     Text("Nenhum arquivo .3105 disponível para \(selectedCategory).")
                         .foregroundStyle(.gray).font(.system(size: 13))
@@ -471,12 +481,9 @@ private struct RoyalDashboardView: View {
                                 activateListedFile(file)
                             } label: {
                                 HStack(spacing: 9) {
-                                    Image(systemName: "flame.fill")
-                                        .font(.system(size: 17, weight: .bold))
-                                        .foregroundStyle(red)
-                                        .frame(width: 44, height: 44)
-                                        .background(Color(red: 0.13, green: 0.015, blue: 0.025), in: RoundedRectangle(cornerRadius: 11))
-                                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline, lineWidth: 1))
+                                    catalogLogo.frame(width: 46, height: 46)
+                                        .background(Color.black, in: RoundedRectangle(cornerRadius: 11))
+                                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline.opacity(0.6)))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
                                             .font(.system(size: 14, weight: .heavy))
@@ -491,14 +498,14 @@ private struct RoyalDashboardView: View {
                                     }
                                     Spacer(minLength: 4)
                                     Image(systemName: isListedFileActive(file) ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 19, weight: .medium))
+                                        .font(.system(size: 25, weight: .medium))
                                         .foregroundStyle(isListedFileActive(file) ? red : Color.gray.opacity(0.6))
                                         .fixedSize()
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .frame(minHeight: 70, alignment: .center)
+                                .frame(minHeight: 78, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
                                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(LinearGradient(colors: [red.opacity(0.65), .black, red.opacity(0.3)], startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: 1.5))
                             }
@@ -718,10 +725,10 @@ private struct RoyalDashboardView: View {
                 .foregroundStyle(red).frame(width: 40, height: 40)
                 .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 17))
                 .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline))
-            Text(title).font(.system(size: 14, weight: .heavy))
+            Text(title).font(.system(size: 14, weight: .heavy, design: .rounded))
                 .tracking(0.3).foregroundStyle(.white).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
-            Circle().fill(red).frame(width: 8, height: 8)
+            Circle().fill(red).frame(width: 6, height: 6).shadow(color: red, radius: 5)
         }
     }
 }
