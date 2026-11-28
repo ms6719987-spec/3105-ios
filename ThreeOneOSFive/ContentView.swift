@@ -477,10 +477,10 @@ private struct RoyalDashboardView: View {
                                 .lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(selectedCategory == item.0 ? Color.white : Color.gray)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 6)
                         .frame(height: 46)
-                        .frame(maxWidth: item.0 == "FF NORMAL" ? .infinity : nil)
-                        .background(selectedCategory == item.0 ? Color.red : Color(white: 0.06), in: Capsule())
+                        .frame(maxWidth: .infinity)
+                        .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
