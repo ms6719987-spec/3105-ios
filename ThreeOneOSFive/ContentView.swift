@@ -289,7 +289,7 @@ private struct RoyalDashboardView: View {
     @State private var showActivationMessage = false
     @State private var showSupport = false
     private let red = Color(red: 1, green: 0.23, blue: 0.27)
-    private let panel = Color(red: 0.065, green: 0.005, blue: 0.012)
+    private let panel = Color.clear
     private let outline = Color(white: 0.07)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
@@ -298,7 +298,16 @@ private struct RoyalDashboardView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.035, green: 0, blue: 0.007).ignoresSafeArea()
+            GeometryReader { geometry in
+                Image("BloodBackground")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .overlay(Color.black.opacity(0.20))
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel
@@ -386,6 +395,7 @@ private struct RoyalDashboardView: View {
         VStack(spacing: 18) {
             HStack {
                 Text("STATUS DO DISPOSITIVO").font(.custom("Montserrat-Bold", size: 17)).tracking(2)
+                    .modifier(TitleLEDShimmer())
                 Spacer()
                 Circle().fill(red).frame(width: 9, height: 9)
             }
@@ -450,7 +460,7 @@ private struct RoyalDashboardView: View {
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(red.opacity(0.23), lineWidth: 1))
                 Text("EXPLORAR CATÁLOGO")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(LinearGradient(colors: [.white, red, .white, .white], startPoint: .leading, endPoint: .trailing))
+                    .modifier(TitleLEDShimmer())
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 Circle().fill(red).frame(width: 6, height: 6)
@@ -725,5 +735,23 @@ private struct RoyalDashboardView: View {
             Spacer(minLength: 0)
             Circle().fill(red).frame(width: 8, height: 8)
         }
+    }
+}
+
+private struct TitleLEDShimmer: ViewModifier {
+    func body(content: Content) -> some View {
+        content.foregroundStyle(Color.white)
+            .overlay {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                    let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
+                    let x = -0.25 + phase * 1.5
+                    LinearGradient(colors: [.clear, .red, Color(red: 1, green: 0.35, blue: 0.35), .red, .clear],
+                                   startPoint: UnitPoint(x: x - 0.20, y: 0.5),
+                                   endPoint: UnitPoint(x: x + 0.20, y: 0.5))
+                }
+                .mask(content)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
     }
 }
