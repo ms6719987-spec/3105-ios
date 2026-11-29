@@ -290,7 +290,7 @@ private struct RoyalDashboardView: View {
     @State private var showSupport = false
     private let red = Color(red: 1, green: 0.23, blue: 0.27)
     private let panel = Color(red: 0.065, green: 0.005, blue: 0.012)
-    private let outline = Color(red: 0.33, green: 0.075, blue: 0.095)
+    private let outline = Color(white: 0.07)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
         ("AP", "shield.lefthalf.filled")
@@ -407,7 +407,7 @@ private struct RoyalDashboardView: View {
                 .foregroundStyle(tint)
                 .frame(width: 53, height: 53)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
-                .overlay(RoundedRectangle(cornerRadius: 15).stroke(tint.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(white: 0.07)))
             Text(label).foregroundStyle(.gray)
             Spacer(minLength: 4)
             Text(value).font(.custom("Montserrat-Bold", size: 15))
@@ -434,27 +434,41 @@ private struct RoyalDashboardView: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 48)
+        .frame(height: 50)
         .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.12), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(white: 0.07), lineWidth: 1))
     }
 
     private var categoryPanel: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            heading("bolt.fill", "CATEGORIAS ONLINE")
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                Image(systemName: "square.grid.2x2.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(red)
+                    .frame(width: 43, height: 43)
+                    .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(red.opacity(0.23), lineWidth: 1))
+                Text("EXPLORAR CATÁLOGO")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(LinearGradient(colors: [.white, red, .white, .white], startPoint: .leading, endPoint: .trailing))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Circle().fill(red).frame(width: 6, height: 6)
+                    .shadow(color: red, radius: 6)
+            }
             hsSearchBar
             HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: item.1).font(.system(size: 13, weight: .bold))
+                            Image(systemName: item.0 == "FF MAX" ? "flame.fill" : item.1).font(.system(size: 13, weight: .bold))
                             Text(item.0).font(.system(size: 12, weight: .bold))
                                 .lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(selectedCategory == item.0 ? Color.white : Color.gray)
                         .padding(.horizontal, 6)
                         .frame(height: 46)
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, item.0 == "AP" ? 8 : 10)
                         .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
