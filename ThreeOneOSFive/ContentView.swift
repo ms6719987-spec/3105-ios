@@ -291,7 +291,7 @@ private struct RoyalDashboardView: View {
     @State private var showSupport = false
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
-    private let outline = Color(white: 0.07)
+    private let outline = Color.red
     private let categories: [(String, String)] = [
         ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
         ("AP", "shield.lefthalf.filled")
@@ -415,7 +415,7 @@ private struct RoyalDashboardView: View {
                 .foregroundStyle(tint)
                 .frame(width: 53, height: 53)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
-                .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(white: 0.07)))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.red.opacity(0.65)))
             Text(label).foregroundStyle(.gray)
             Spacer(minLength: 4)
             Text(value).font(.custom("Montserrat-Bold", size: 15))
@@ -444,7 +444,7 @@ private struct RoyalDashboardView: View {
         .padding(.horizontal, 14)
         .frame(height: 50)
         .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(white: 0.07), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.red.opacity(0.65), lineWidth: 1))
     }
 
     private var categoryPanel: some View {
@@ -455,7 +455,7 @@ private struct RoyalDashboardView: View {
                     .foregroundStyle(red)
                     .frame(width: 43, height: 43)
                     .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 1))
                 Text("EXPLORAR CATÁLOGO")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .modifier(TitleLEDShimmer())
@@ -500,10 +500,10 @@ private struct RoyalDashboardView: View {
                                         .padding(2)
                                         .frame(width: 47, height: 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
+                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                            .font(.system(size: 14, weight: .heavy, design: .rounded))
                                             .foregroundStyle(.white)
                                             .lineLimit(2)
                                             .minimumScaleFactor(0.8)
@@ -523,18 +523,18 @@ private struct RoyalDashboardView: View {
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .frame(height: 82, alignment: .center)
+                                .frame(height: 90, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 17))
                                 .overlay {
                                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
                                         let angle = Angle.degrees(SharedLEDClock.phase(at: timeline.date) * 360)
                                         let led = AngularGradient(
                                             gradient: Gradient(stops: [
-                                                .init(color: Color.black, location: 0),
-                                                .init(color: Color.black, location: 0.79),
+                                                .init(color: Color.red.opacity(0.55), location: 0),
+                                                .init(color: Color.red.opacity(0.55), location: 0.79),
                                                 .init(color: .red, location: 0.88),
                                                 .init(color: Color(red: 1, green: 0, blue: 0), location: 0.92),
-                                                .init(color: Color.black, location: 1)
+                                                .init(color: Color.red.opacity(0.55), location: 1)
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 17)
                                             .strokeBorder(led, lineWidth: 1.1)
