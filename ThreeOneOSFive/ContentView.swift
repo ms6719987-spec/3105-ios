@@ -405,7 +405,7 @@ private struct RoyalDashboardView: View {
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 0.7))
     }
 
     private func statusRow(_ symbol: String, _ label: String, _ value: String, _ tint: Color) -> some View {
@@ -444,7 +444,7 @@ private struct RoyalDashboardView: View {
         .padding(.horizontal, 14)
         .frame(height: 50)
         .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.red.opacity(0.65), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.red.opacity(0.65), lineWidth: 0.6))
     }
 
     private var categoryPanel: some View {
@@ -455,32 +455,34 @@ private struct RoyalDashboardView: View {
                     .foregroundStyle(red)
                     .frame(width: 43, height: 43)
                     .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 0.6))
                 Text("EXPLORAR CATÁLOGO")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .modifier(TitleLEDShimmer())
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
-                Circle().fill(red).frame(width: 6, height: 6)
-                    .shadow(color: red, radius: 6)
+                Menu {
+                    ForEach(categories, id: \.0) { item in
+                        Button {
+                            selectedCategory = item.0
+                            if item.0 == "FF NORMAL" || item.0 == "FF MAX" {
+                                refreshAssetFiles()
+                            }
+                        } label: {
+                            Label(item.0, systemImage: selectedCategory == item.0 ? "checkmark.circle.fill" : item.1)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Color.red)
+                        .frame(width: 44, height: 44)
+                        .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 0.6))
+                }
+                .accessibilityLabel("Classificações do catálogo")
             }
             hsSearchBar
-            HStack(spacing: 10) {
-                ForEach(categories, id: \.0) { item in
-                    Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: item.0 == "FF MAX" ? "flame.fill" : item.1).font(.system(size: 13, weight: .bold))
-                            Text(item.0).font(.system(size: 12, weight: .bold))
-                                .lineLimit(1).minimumScaleFactor(0.75)
-                        }
-                        .foregroundStyle(selectedCategory == item.0 ? Color.white : Color.gray)
-                        .padding(.horizontal, 6)
-                        .frame(height: 46)
-                        .padding(.horizontal, item.0 == "AP" ? 8 : 10)
-                        .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
-                    }.buttonStyle(.plain)
-                }
-            }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
                 if searchedHSFiles.isEmpty {
                     Text(hsSearch.isEmpty ? "Nenhum arquivo .3105 disponível para \(selectedCategory)." : "Nenhum arquivo encontrado.")
@@ -500,7 +502,7 @@ private struct RoyalDashboardView: View {
                                         .padding(2)
                                         .frame(width: 47, height: 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 1))
+                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red, lineWidth: 0.6))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
                                             .font(.system(size: 14, weight: .heavy, design: .rounded))
@@ -523,7 +525,7 @@ private struct RoyalDashboardView: View {
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .frame(height: 90, alignment: .center)
+                                .frame(height: 82, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 17))
                                 .overlay {
                                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
@@ -537,7 +539,7 @@ private struct RoyalDashboardView: View {
                                                 .init(color: Color.red.opacity(0.55), location: 1)
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 17)
-                                            .strokeBorder(led, lineWidth: 1.1)
+                                            .strokeBorder(led, lineWidth: 0.7)
                                             .shadow(color: .red.opacity(0.35), radius: 2)
                                     }
                                     .allowsHitTesting(false)
@@ -557,7 +559,7 @@ private struct RoyalDashboardView: View {
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 0.7))
         .onAppear { refreshAssetFiles() }
     }
 
