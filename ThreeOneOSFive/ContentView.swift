@@ -290,7 +290,7 @@ private struct RoyalDashboardView: View {
     @State private var showSupport = false
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
-    private let outline = Color(red: 0.10, green: 0.008, blue: 0.012)
+    private let outline = Color.black
     private let categories: [(String, String)] = [
         ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
         ("AP", "shield.lefthalf.filled")
@@ -301,28 +301,13 @@ private struct RoyalDashboardView: View {
             Image(systemName: "flame.fill")
                 .font(.system(size: 30, weight: .bold))
                 .foregroundStyle(red)
-            VStack(alignment: .leading, spacing: 5) {
-                Text("EXTERNAL").foregroundColor(.white)
-                    .font(.system(size: 24, weight: .black))
-                    .lineLimit(1).minimumScaleFactor(0.65)
-            }
+            Text("EXTERNAL")
+                .font(.system(size: 26, weight: .black, design: .monospaced))
+                .tracking(2)
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
             Spacer(minLength: 4)
-            Menu {
-                ForEach(categories, id: \.0) { item in
-                    Button {
-                        selectedCategory = item.0
-                        if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() }
-                    } label: {
-                        Label(item.0, systemImage: selectedCategory == item.0 ? "checkmark" : item.1)
-                    }
-                }
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.white)
-                    .frame(width: 36, height: 44)
-            }
-            .accessibilityLabel("Classificações")
         }
         .padding(.vertical, 8)
     }
@@ -464,7 +449,7 @@ private struct RoyalDashboardView: View {
                     .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline, lineWidth: 0.3))
                 Text("EXPLORAR CATÁLOGO")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .font(.system(size: 14, weight: .black, design: .rounded))
                     .foregroundStyle(Color.white)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
@@ -506,17 +491,17 @@ private struct RoyalDashboardView: View {
                                         .padding(2)
                                         .frame(width: 47, height: 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(red: 0.12, green: 0.015, blue: 0.02), lineWidth: 0.2))
+                                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.black, lineWidth: 0.2))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.system(size: 14, weight: .heavy, design: .rounded))
+                                            .font(.system(size: 14, weight: .black, design: .rounded))
                                             .foregroundStyle(.white)
                                             .lineLimit(2)
                                             .minimumScaleFactor(0.8)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(selectedCategory)
-                                            .font(.system(size: 9, weight: .heavy, design: .rounded))
+                                            .font(.system(size: 9, weight: .black, design: .rounded))
                                             .tracking(2)
                                             .foregroundStyle(red)
                                     }
