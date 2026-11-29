@@ -290,7 +290,7 @@ private struct RoyalDashboardView: View {
     @State private var showSupport = false
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
-    private let outline = Color.black
+    private let outline = Color(white: 0.17)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
         ("AP", "shield.lefthalf.filled")
@@ -421,7 +421,7 @@ private struct RoyalDashboardView: View {
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 0.3))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 0.65))
     }
 
     private func statusRow(_ symbol: String, _ label: String, _ value: String, _ tint: Color) -> some View {
@@ -431,7 +431,7 @@ private struct RoyalDashboardView: View {
                 .foregroundStyle(tint)
                 .frame(width: 53, height: 53)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
-                .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline, lineWidth: 0.3))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline, lineWidth: 0.65))
             Text(label).foregroundStyle(.gray)
             Spacer(minLength: 4)
             Text(value).font(.custom("Montserrat-Bold", size: 15))
@@ -447,9 +447,9 @@ private struct RoyalDashboardView: View {
                     .foregroundStyle(red)
                     .frame(width: 43, height: 43)
                     .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline, lineWidth: 0.3))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline, lineWidth: 0.65))
                 Text("EXPLORAR CATÁLOGO")
-                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color.white)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
@@ -491,17 +491,17 @@ private struct RoyalDashboardView: View {
                                         .padding(2)
                                         .frame(width: 47, height: 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.black, lineWidth: 0.2))
+                                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(outline, lineWidth: 0.65))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.system(size: 14, weight: .black, design: .rounded))
+                                            .font(.system(size: 14, weight: .heavy, design: .rounded))
                                             .foregroundStyle(.white)
                                             .lineLimit(2)
                                             .minimumScaleFactor(0.8)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(selectedCategory)
-                                            .font(.system(size: 9, weight: .black, design: .rounded))
+                                            .font(.system(size: 9, weight: .heavy, design: .rounded))
                                             .tracking(2)
                                             .foregroundStyle(red)
                                     }
@@ -522,13 +522,13 @@ private struct RoyalDashboardView: View {
                                         let led = AngularGradient(
                                             gradient: Gradient(stops: [
                                                 .init(color: outline, location: 0),
-                                                .init(color: outline, location: 0.79),
-                                                .init(color: Color.red.opacity(0.9), location: 0.88),
-                                                .init(color: Color.red, location: 0.92),
+                                                .init(color: outline, location: 0.69),
+                                                .init(color: Color.red, location: 0.82),
+                                                .init(color: Color.red, location: 0.91),
                                                 .init(color: outline, location: 1)
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 17)
-                                            .strokeBorder(led, lineWidth: 0.25)
+                                            .strokeBorder(led, lineWidth: 0.9)
                                             
                                     }
                                     .allowsHitTesting(false)
@@ -548,7 +548,7 @@ private struct RoyalDashboardView: View {
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 0.3))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 0.65))
         .onAppear { refreshAssetFiles() }
     }
 
@@ -718,7 +718,7 @@ private struct RoyalDashboardView: View {
             Image(systemName: symbol).font(.system(size: 17, weight: .bold))
                 .foregroundStyle(red).frame(width: 55, height: 55)
                 .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 17))
-                .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline, lineWidth: 0.3))
+                .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline, lineWidth: 0.65))
             Text(title).font(.custom("Montserrat-Bold", size: 18))
                 .tracking(2).foregroundStyle(.white).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
