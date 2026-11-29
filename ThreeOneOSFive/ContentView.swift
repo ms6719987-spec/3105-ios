@@ -288,7 +288,7 @@ private struct RoyalDashboardView: View {
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
     @State private var showSupport = false
-    private let red = Color(red: 1, green: 0.23, blue: 0.27)
+    private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
     private let outline = Color(white: 0.07)
     private let categories: [(String, String)] = [
@@ -298,16 +298,7 @@ private struct RoyalDashboardView: View {
 
     var body: some View {
         ZStack {
-            GeometryReader { geometry in
-                Image("BloodBackground")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-                    .overlay(Color.black.opacity(0.20))
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+            Color.black.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel
@@ -457,7 +448,7 @@ private struct RoyalDashboardView: View {
                     .foregroundStyle(red)
                     .frame(width: 43, height: 43)
                     .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(red.opacity(0.23), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
                 Text("EXPLORAR CATÁLOGO")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .modifier(TitleLEDShimmer())
@@ -502,7 +493,7 @@ private struct RoyalDashboardView: View {
                                         .padding(2)
                                         .frame(width: 47, height: 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(red: 0.32, green: 0.035, blue: 0.045), lineWidth: 1))
+                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
                                             .font(.system(size: 13, weight: .heavy, design: .rounded))
@@ -529,14 +520,14 @@ private struct RoyalDashboardView: View {
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 17))
                                 .overlay {
                                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-                                        let angle = Angle.degrees(timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3) * 120)
+                                        let angle = Angle.degrees(SharedLEDClock.phase(at: timeline.date) * 360)
                                         let led = AngularGradient(
                                             gradient: Gradient(stops: [
-                                                .init(color: Color(red: 0.25, green: 0.005, blue: 0.015), location: 0),
-                                                .init(color: Color(red: 0.25, green: 0.005, blue: 0.015), location: 0.79),
+                                                .init(color: Color.black, location: 0),
+                                                .init(color: Color.black, location: 0.79),
                                                 .init(color: .red, location: 0.88),
-                                                .init(color: Color(red: 1, green: 0.55, blue: 0.55), location: 0.92),
-                                                .init(color: Color(red: 0.25, green: 0.005, blue: 0.015), location: 1)
+                                                .init(color: Color(red: 1, green: 0, blue: 0), location: 0.92),
+                                                .init(color: Color.black, location: 1)
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 17)
                                             .strokeBorder(led, lineWidth: 1.1)
@@ -738,14 +729,20 @@ private struct RoyalDashboardView: View {
     }
 }
 
+private enum SharedLEDClock {
+    static func phase(at date: Date) -> Double {
+        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
+    }
+}
+
 private struct TitleLEDShimmer: ViewModifier {
     func body(content: Content) -> some View {
         content.foregroundStyle(Color.white)
             .overlay {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-                    let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
+                    let phase = SharedLEDClock.phase(at: timeline.date)
                     let x = -0.25 + phase * 1.5
-                    LinearGradient(colors: [.clear, .red, Color(red: 1, green: 0.35, blue: 0.35), .red, .clear],
+                    LinearGradient(colors: [.clear, .red, Color(red: 1, green: 0, blue: 0), .red, .clear],
                                    startPoint: UnitPoint(x: x - 0.20, y: 0.5),
                                    endPoint: UnitPoint(x: x + 0.20, y: 0.5))
                 }
