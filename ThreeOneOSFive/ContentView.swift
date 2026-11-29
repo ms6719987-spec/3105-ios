@@ -200,7 +200,6 @@ private extension AppSection {
 private struct RoyalDashboardView: View {
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
-    @State private var hsSearch = ""
 
     @State private var matchingAssetFiles: [URL] = []
     @State private var bundledHSFiles: [URL] = []
@@ -223,7 +222,6 @@ private struct RoyalDashboardView: View {
         let name: String
     }
     private var listedFiles: [ListedFile] {
-        guard bundledImportPrepared else { return [] }
         let assetId = selectedCategory == "FF MAX"
             ? "YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D"
             : "U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
@@ -234,7 +232,7 @@ private struct RoyalDashboardView: View {
         // Packages explicitly named FFMAX belong to FF MAX; the others to FF NORMAL.
         let categoryPackages = bundledHSFiles.filter { url in
             let isMax = url.deletingPathExtension().lastPathComponent
-                .localizedCaseInsensitiveContains("MAX")
+                .localizedCaseInsensitiveContains("FFMAX")
             switch selectedCategory {
             case "FF MAX": return isMax
             case "FF NORMAL": return !isMax
@@ -289,46 +287,30 @@ private struct RoyalDashboardView: View {
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
     @State private var showSupport = false
-    private let red = Color(red: 1, green: 0, blue: 0)
-    private let panel = Color.clear
-    private let outline = Color(white: 0.07)
+    private let red = Color(red: 1, green: 0.23, blue: 0.27)
+    private let panel = Color(red: 0.065, green: 0.005, blue: 0.012)
+    private let outline = Color(red: 0.33, green: 0.075, blue: 0.095)
     private let categories: [(String, String)] = [
-        ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
-        ("APOSTADO", "shield.lefthalf.filled"),
-        ("HOLOGRAMA", "shield.lefthalf.filled"), ("TEXTURA", "shield.lefthalf.filled")
+        ("FF NORMAL", "shield.fill"), ("FF MAX", "shield.fill"),
+        ("APOSTADO", "shield.fill"),
+        ("HOLOGRAMA", "shield.fill"), ("TEXTURA", "shield.fill"),
+        ("OUTROS", "shield.fill")
     ]
-
-    private var topHeader: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "flame.fill")
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(red)
-            Text("EXTERNAL")
-                .font(.system(size: 26, weight: .heavy, design: .rounded))
-                .tracking(1.2)
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.vertical, 8)
-    }
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color(red: 0.035, green: 0, blue: 0.007).ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 22) {
-                    topHeader
                     statusPanel
                     categoryPanel
-
+                    launchPanel
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 20)
             }
-
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { hsVipsBottomButton }
         .preferredColorScheme(.dark)
         .onAppear { prepareBundledImports() }
         .onChange(of: patchStore.isBusy) { busy in
@@ -365,6 +347,30 @@ private struct RoyalDashboardView: View {
         } message: {
             Text("As informações de suporte não estão configuradas neste projeto.")
         }
+    }
+
+    private var hsVipsBottomButton: some View {
+        VStack(spacing: 3) {
+            Image(systemName: "flame.fill")
+                .font(.system(size: 14, weight: .bold))
+            Text("HS VIPS")
+                .font(.custom("Montserrat-Bold", size: 10))
+                .tracking(0.6)
+        }
+        .foregroundStyle(Color(red: 1.0, green: 0.32, blue: 0.37))
+        .frame(width: 98, height: 57)
+        .background(Color(red: 0.23, green: 0.19, blue: 0.20),
+                    in: RoundedRectangle(cornerRadius: 29, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 29, style: .continuous)
+                .stroke(Color(red: 0.35, green: 0.27, blue: 0.29), lineWidth: 1.5)
+        }
+        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 5)
+        .padding(.bottom, 4)
+        .background(Color.clear)
+        .accessibilityLabel("HS VIPS")
     }
 
     private var iphoneModelName: String {
@@ -405,8 +411,7 @@ private struct RoyalDashboardView: View {
     private var statusPanel: some View {
         VStack(spacing: 18) {
             HStack {
-                Text("STATUS DO DISPOSITIVO").font(.system(size: 17, weight: .bold, design: .rounded)).tracking(2)
-                    .foregroundStyle(.white)
+                Text("STATUS DO DISPOSITIVO").font(.custom("Montserrat-Bold", size: 17)).tracking(2)
                 Spacer()
                 Circle().fill(red).frame(width: 9, height: 9)
             }
@@ -428,136 +433,75 @@ private struct RoyalDashboardView: View {
                 .foregroundStyle(tint)
                 .frame(width: 53, height: 53)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
-                .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(white: 0.07)))
-            Text(label).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Color(white: 0.72))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(tint.opacity(0.35)))
+            Text(label).foregroundStyle(.gray)
             Spacer(minLength: 4)
-            Text(value).font(.system(size: 15, weight: .bold, design: .rounded))
+            Text(value).font(.custom("Montserrat-Bold", size: 15))
                 .foregroundStyle(label == "Suporte" ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
-    private var searchedHSFiles: [ListedFile] {
-        let query = hsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-        return listedFiles.filter { query.isEmpty || $0.name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-    }
-
-    private var hsSearchBar: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.gray)
-            TextField("Buscar nesta categoria", text: $hsSearch)
-                .font(.system(size: 14))
-                .foregroundStyle(Color.white)
-                .autocorrectionDisabled()
-            if !hsSearch.isEmpty {
-                Button { hsSearch = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.gray)
-                }.buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 50)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(white: 0.07), lineWidth: 1))
-    }
-
     private var categoryPanel: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 12) {
-                Image(systemName: "square.grid.2x2.fill")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(red)
-                    .frame(width: 43, height: 43)
-                    .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
-                Text("EXPLORAR CATÁLOGO")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-                Circle().fill(red).frame(width: 6, height: 6)
-                    .shadow(color: red, radius: 6)
-            }
-            hsSearchBar
-            ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 22) {
+            heading("bolt.fill", "CATEGORIAS ONLINE")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 5), count: 3), spacing: 5) {
                 ForEach(categories, id: \.0) { item in
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "shield.lefthalf.filled").font(.system(size: 13, weight: .bold))
-                            Text(item.0).font(.system(size: 12, weight: .bold))
-                                .lineLimit(1).minimumScaleFactor(0.75)
+                        VStack(spacing: 7) {
+                            Image(systemName: item.1).font(.system(size: 19, weight: .bold))
+                            Text(item.0).font(.custom("Montserrat-Bold", size: 10))
+                                .tracking(0).lineLimit(1).minimumScaleFactor(0.5)
                         }
-                        .foregroundStyle(selectedCategory == item.0 ? Color.white : Color.gray)
-                        .padding(.horizontal, 6)
-                        .frame(height: 46)
-                        .padding(.horizontal, item.0 == "APOSTADO" ? 8 : 10)
-                        .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
+                        .foregroundStyle(selectedCategory == item.0 ? .white : .gray)
+                        .frame(maxWidth: .infinity).frame(height: 70)
+                        .background(selectedCategory == item.0 ? red : .black, in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(selectedCategory == item.0 ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
                     }.buttonStyle(.plain)
                 }
             }
-            }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
-                if searchedHSFiles.isEmpty {
-                    Text(hsSearch.isEmpty ? "Nenhum arquivo .3105 disponível para \(selectedCategory)." : "Nenhum arquivo encontrado.")
-                        .foregroundStyle(Color(white: 0.72)).font(.system(size: 13))
+                if listedFiles.isEmpty {
+                    Text("Nenhum arquivo .3105 disponível para \(selectedCategory).")
+                        .foregroundStyle(.gray).font(.system(size: 13))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.vertical, 36)
                 } else {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(searchedHSFiles) { file in
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(listedFiles) { file in
                             Button {
                                 activateListedFile(file)
                             } label: {
-                                HStack(spacing: 14) {
-                                    Image("HSCardIcon")
-                                        .resizable()
-                                        .scaledToFit()
-                                        .padding(2)
-                                        .frame(width: 47, height: 47)
-                                        .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
+                                HStack(spacing: 9) {
+                                    Image(systemName: "flame.fill")
+                                        .font(.system(size: 17, weight: .bold))
+                                        .foregroundStyle(red)
+                                        .frame(width: 50, height: 50)
+                                        .background(Color(red: 0.13, green: 0.015, blue: 0.025), in: RoundedRectangle(cornerRadius: 11))
+                                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.system(size: 14, weight: .black, design: .rounded))
-                                            .tracking(0.3)
+                                            .font(.custom("Montserrat-Bold", size: 15))
                                             .foregroundStyle(.white)
-                                            .lineLimit(2)
-                                            .minimumScaleFactor(0.8)
+                                            .lineLimit(3)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(selectedCategory)
-                                            .font(.system(size: 9, weight: .heavy, design: .rounded))
-                                            .tracking(2)
+                                            .font(.custom("Montserrat-Bold", size: 11))
+                                            .tracking(1)
                                             .foregroundStyle(red)
                                     }
                                     Spacer(minLength: 4)
                                     Image(systemName: isListedFileActive(file) ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 27, weight: .medium))
-                                        .foregroundStyle(isListedFileActive(file) ? red : Color(white: 0.21))
+                                        .font(.system(size: 19, weight: .medium))
+                                        .foregroundStyle(isListedFileActive(file) ? red : Color.gray.opacity(0.6))
                                         .fixedSize()
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .frame(height: 82, alignment: .center)
-                                .background(Color.black, in: RoundedRectangle(cornerRadius: 17))
-                                .overlay {
-                                    TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
-                                        let angle = Angle.degrees(SharedLEDClock.phase(at: timeline.date) * 360)
-                                        let led = AngularGradient(
-                                            gradient: Gradient(stops: [
-                                                .init(color: Color.black, location: 0),
-                                                .init(color: Color.black, location: 0.79),
-                                                .init(color: .red, location: 0.88),
-                                                .init(color: Color(red: 1, green: 0, blue: 0), location: 0.92),
-                                                .init(color: Color.black, location: 1)
-                                            ]), center: .center, angle: angle)
-                                        RoundedRectangle(cornerRadius: 17)
-                                            .strokeBorder(led, lineWidth: 1.1)
-                                            .shadow(color: .red.opacity(0.35), radius: 2)
-                                    }
-                                    .allowsHitTesting(false)
-                                }
+                                .frame(minHeight: 70, alignment: .center)
+                                .background(Color.black, in: RoundedRectangle(cornerRadius: 24))
+                                .overlay(RoundedRectangle(cornerRadius: 24).stroke(outline.opacity(0.75), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                             .disabled(activationBusy)
@@ -566,7 +510,7 @@ private struct RoyalDashboardView: View {
                 }
             } else {
                 Text("Nenhum patch nesta categoria.")
-                    .foregroundStyle(Color(white: 0.72)).font(.system(size: 15))
+                    .foregroundStyle(.gray).font(.system(size: 15))
                     .frame(maxWidth: .infinity).padding(.vertical, 36)
             }
 
@@ -738,6 +682,37 @@ private struct RoyalDashboardView: View {
 
     }
 
+    private var launchPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            heading("arrow.up.right.square.fill", "LAUNCH GAME")
+            HStack(spacing: 12) {
+                launchButton("FF NORMAL")
+                launchButton("FF MAX")
+            }
+        }
+        .padding(16)
+        .background(panel, in: RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
+    }
+
+    private func launchButton(_ title: String) -> some View {
+        Button { openFreeFire(title) } label: {
+            Label(title, systemImage: "play.fill")
+                .font(.custom("Montserrat-Bold", size: 14))
+                .foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 58)
+                .background(red.opacity(0.07), in: RoundedRectangle(cornerRadius: 17))
+                .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline, lineWidth: 1.3))
+        }.buttonStyle(.plain)
+    }
+
+    private func openFreeFire(_ title: String) {
+        // Attempt direct launch without an in-app confirmation or error alert.
+        // iOS may still display system-controlled prompts.
+        let scheme = title == "FF MAX" ? "freefiremax://" : "freefire://"
+        guard let url = URL(string: scheme) else { return }
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
+    }
+
     private func heading(_ symbol: String, _ title: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 17, weight: .bold))
@@ -751,11 +726,3 @@ private struct RoyalDashboardView: View {
         }
     }
 }
-
-private enum SharedLEDClock {
-    static func phase(at date: Date) -> Double {
-        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
-    }
-}
-
-
