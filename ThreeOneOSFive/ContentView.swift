@@ -223,6 +223,7 @@ private struct RoyalDashboardView: View {
         let name: String
     }
     private var listedFiles: [ListedFile] {
+        guard bundledImportPrepared else { return [] }
         let assetId = selectedCategory == "FF MAX"
             ? "YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D"
             : "U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
@@ -233,7 +234,7 @@ private struct RoyalDashboardView: View {
         // Packages explicitly named FFMAX belong to FF MAX; the others to FF NORMAL.
         let categoryPackages = bundledHSFiles.filter { url in
             let isMax = url.deletingPathExtension().lastPathComponent
-                .localizedCaseInsensitiveContains("FFMAX")
+                .localizedCaseInsensitiveContains("MAX")
             switch selectedCategory {
             case "FF MAX": return isMax
             case "FF NORMAL": return !isMax
@@ -308,9 +309,15 @@ private struct RoyalDashboardView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 20)
             }
+            .simultaneousGesture(DragGesture(minimumDistance: 15).onEnded { value in
+                if value.translation.height < -15 {
+                    prepareBundledImports()
+                    refreshAssetFiles()
+                }
+            })
         }
         .preferredColorScheme(.dark)
-        .onAppear { prepareBundledImports() }
+
         .onChange(of: patchStore.isBusy) { busy in
             if !busy && bundledImportInProgress {
                 bundledImportInProgress = false
