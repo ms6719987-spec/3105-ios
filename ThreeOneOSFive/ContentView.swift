@@ -294,7 +294,8 @@ private struct RoyalDashboardView: View {
     private let outline = Color(white: 0.07)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
-        ("AP", "shield.lefthalf.filled")
+        ("APOSTADO", "shield.lefthalf.filled"),
+        ("HOLOGRAMA", "shield.lefthalf.filled"), ("TEXTURA", "shield.lefthalf.filled")
     ]
 
     private var topHeader: some View {
@@ -444,7 +445,7 @@ private struct RoyalDashboardView: View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.gray)
             TextField("Buscar nesta categoria", text: $hsSearch)
-                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .font(.system(size: 14))
                 .foregroundStyle(Color.white)
                 .autocorrectionDisabled()
             if !hsSearch.isEmpty {
@@ -477,36 +478,32 @@ private struct RoyalDashboardView: View {
                     .shadow(color: red, radius: 6)
             }
             hsSearchBar
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
                         HStack(spacing: 8) {
-                            if item.0 == "FF NORMAL" || item.0 == "FF MAX" {
-                                Image(item.0 == "FF MAX" ? "FFMaxIcon" : "FFNormalIcon").resizable().scaledToFit()
-                                    .frame(width: 22, height: 22)
-                                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                            } else {
-                                Image(systemName: item.0 == "FF MAX" ? "flame.fill" : item.1).font(.system(size: 13, weight: .bold))
-                            }
-                            Text(item.0).font(.system(size: 13, weight: .bold, design: .rounded))
+                            Image(systemName: "shield.lefthalf.filled").font(.system(size: 13, weight: .bold))
+                            Text(item.0).font(.system(size: 12, weight: .bold))
                                 .lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(selectedCategory == item.0 ? Color.white : Color.gray)
                         .padding(.horizontal, 6)
                         .frame(height: 46)
-                        .padding(.horizontal, item.0 == "AP" ? 8 : 10)
+                        .padding(.horizontal, item.0 == "APOSTADO" ? 8 : 10)
                         .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
+            }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
                 if searchedHSFiles.isEmpty {
                     Text(hsSearch.isEmpty ? "Nenhum arquivo .3105 disponível para \(selectedCategory)." : "Nenhum arquivo encontrado.")
-                        .foregroundStyle(Color(white: 0.72)).font(.system(size: 14, weight: .medium, design: .rounded))
+                        .foregroundStyle(Color(white: 0.72)).font(.system(size: 13))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.vertical, 36)
                 } else {
-                    VStack(alignment: .leading, spacing: 10) {
+                    LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(searchedHSFiles) { file in
                             Button {
                                 activateListedFile(file)
@@ -521,7 +518,7 @@ private struct RoyalDashboardView: View {
                                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                                            .font(.system(size: 14, weight: .black, design: .rounded))
                                             .tracking(0.3)
                                             .foregroundStyle(.white)
                                             .lineLimit(2)
@@ -529,7 +526,7 @@ private struct RoyalDashboardView: View {
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(selectedCategory)
-                                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                                            .font(.system(size: 9, weight: .heavy, design: .rounded))
                                             .tracking(2)
                                             .foregroundStyle(red)
                                     }
@@ -545,7 +542,7 @@ private struct RoyalDashboardView: View {
                                 .frame(height: 82, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 17))
                                 .overlay {
-                                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                                    TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
                                         let angle = Angle.degrees(SharedLEDClock.phase(at: timeline.date) * 360)
                                         let led = AngularGradient(
                                             gradient: Gradient(stops: [
@@ -569,7 +566,7 @@ private struct RoyalDashboardView: View {
                 }
             } else {
                 Text("Nenhum patch nesta categoria.")
-                    .foregroundStyle(Color(white: 0.72)).font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(Color(white: 0.72)).font(.system(size: 15))
                     .frame(maxWidth: .infinity).padding(.vertical, 36)
             }
 
@@ -747,7 +744,7 @@ private struct RoyalDashboardView: View {
                 .foregroundStyle(red).frame(width: 55, height: 55)
                 .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 17))
                 .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline))
-            Text(title).font(.system(size: 18, weight: .bold, design: .rounded))
+            Text(title).font(.custom("Montserrat-Bold", size: 18))
                 .tracking(2).foregroundStyle(.white).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             Circle().fill(red).frame(width: 8, height: 8)
