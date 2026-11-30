@@ -210,7 +210,7 @@ private struct RoyalDashboardView: View {
             .precomposedStringWithCanonicalMapping
         return normalized
             .replacingOccurrences(
-                of: #"(?i)(?:\s*[-–—_/]\s*|\s+)(?:FFTH|FFMAX)\s*[-–—_]*\s*$"#,
+                of: #"(?i)(?:\s*[-–—_/]\s*|\s+)(?:FFTH|FFMAX|MAX)\s*[-–—_]*\s*$"#,
                 with: "",
                 options: .regularExpression
             )
@@ -288,13 +288,13 @@ private struct RoyalDashboardView: View {
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
     @State private var showSupport = false
-    private let red = Color(red: 0.65, green: 0.24, blue: 1)
+    private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
-    private let outline = Color(red: 0.23, green: 0.065, blue: 0.36)
+    private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let categories: [(String, String)] = [
-        ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
-        ("APOSTADO", "shield.lefthalf.filled"),
-        ("HOLOGRAMA", "shield.lefthalf.filled"), ("TEXTURA", "shield.lefthalf.filled")
+        ("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"),
+        ("APOSTADO", "skull.fill"),
+        ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")
     ]
 
     private var topHeader: some View {
@@ -309,7 +309,8 @@ private struct RoyalDashboardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.vertical, 8)
     }
 
     var body: some View {
@@ -436,27 +437,12 @@ private struct RoyalDashboardView: View {
 
     private var categoryPanel: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 12) {
-                Image(systemName: "square.grid.2x2.fill")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(red)
-                    .frame(width: 43, height: 43)
-                    .background(red.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline.opacity(0.8), lineWidth: 1))
-                Text("EXPLORAR CATÁLOGO")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-                Circle().fill(red).frame(width: 6, height: 6)
-                    .shadow(color: red, radius: 6)
-            }
             ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "shield.lefthalf.filled").font(.system(size: 13, weight: .bold))
+                            Image(systemName: item.1).font(.system(size: 13, weight: .bold))
                             Text(item.0).font(.system(size: 12, weight: .bold))
                                 .lineLimit(1).minimumScaleFactor(0.75)
                         }
@@ -464,7 +450,7 @@ private struct RoyalDashboardView: View {
                         .padding(.horizontal, 6)
                         .frame(height: 46)
                         .padding(.horizontal, item.0 == "APOSTADO" ? 8 : 10)
-                        .background(selectedCategory == item.0 ? Color(red: 0.65, green: 0.24, blue: 1) : Color(white: 0.06), in: Capsule())
+                        .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
@@ -527,7 +513,7 @@ private struct RoyalDashboardView: View {
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 20)
                                             .strokeBorder(led, lineWidth: 1.2)
-                                            .shadow(color: red.opacity(0.15), radius: 1.5)
+                                            .shadow(color: .red.opacity(0.15), radius: 1.5)
                                     }
                                     .allowsHitTesting(false)
                                 }
