@@ -200,7 +200,6 @@ private extension AppSection {
 private struct RoyalDashboardView: View {
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
-    @State private var hsSearch = ""
 
     @State private var matchingAssetFiles: [URL] = []
     @State private var bundledHSFiles: [URL] = []
@@ -289,9 +288,9 @@ private struct RoyalDashboardView: View {
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
     @State private var showSupport = false
-    private let red = Color(red: 1, green: 0, blue: 0)
+    private let red = Color(red: 0.65, green: 0.24, blue: 1)
     private let panel = Color.clear
-    private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
+    private let outline = Color(red: 0.23, green: 0.065, blue: 0.36)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "flame.fill"), ("FF MAX", "flame"),
         ("APOSTADO", "shield.lefthalf.filled"),
@@ -310,8 +309,7 @@ private struct RoyalDashboardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
         }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     var body: some View {
@@ -436,30 +434,6 @@ private struct RoyalDashboardView: View {
         }
     }
 
-    private var searchedHSFiles: [ListedFile] {
-        let query = hsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-        return listedFiles.filter { query.isEmpty || $0.name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-    }
-
-    private var hsSearchBar: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.gray)
-            TextField("Buscar nesta categoria", text: $hsSearch)
-                .font(.system(size: 14))
-                .foregroundStyle(Color.white)
-                .autocorrectionDisabled()
-            if !hsSearch.isEmpty {
-                Button { hsSearch = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.gray)
-                }.buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 50)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(outline, lineWidth: 1))
-    }
-
     private var categoryPanel: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
@@ -477,7 +451,6 @@ private struct RoyalDashboardView: View {
                 Circle().fill(red).frame(width: 6, height: 6)
                     .shadow(color: red, radius: 6)
             }
-            hsSearchBar
             ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
@@ -491,20 +464,20 @@ private struct RoyalDashboardView: View {
                         .padding(.horizontal, 6)
                         .frame(height: 46)
                         .padding(.horizontal, item.0 == "APOSTADO" ? 8 : 10)
-                        .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
+                        .background(selectedCategory == item.0 ? Color(red: 0.65, green: 0.24, blue: 1) : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
             }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
-                if searchedHSFiles.isEmpty {
-                    Text(hsSearch.isEmpty ? "Nenhum arquivo .3105 disponível para \(selectedCategory)." : "Nenhum arquivo encontrado.")
+                if listedFiles.isEmpty {
+                    Text("Nenhum arquivo .3105 disponível para \(selectedCategory).")
                         .foregroundStyle(Color(white: 0.72)).font(.system(size: 13))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.vertical, 36)
                 } else {
                     LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(searchedHSFiles) { file in
+                        ForEach(listedFiles) { file in
                             Button {
                                 activateListedFile(file)
                             } label: {
@@ -554,7 +527,7 @@ private struct RoyalDashboardView: View {
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 20)
                                             .strokeBorder(led, lineWidth: 1.2)
-                                            .shadow(color: .red.opacity(0.15), radius: 1.5)
+                                            .shadow(color: red.opacity(0.15), radius: 1.5)
                                     }
                                     .allowsHitTesting(false)
                                 }
