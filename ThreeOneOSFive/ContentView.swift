@@ -210,7 +210,7 @@ private struct RoyalDashboardView: View {
             .precomposedStringWithCanonicalMapping
         return normalized
             .replacingOccurrences(
-                of: #"(?i)(?:\s*[-–—_/]\s*|\s+)(?:FFTH|FFMAX)\s*[-–—_]*\s*$"#,
+                of: #"(?i)(?:\s*[-–—_/]\s*|\s+)(?:FFTH|FFMAX|MAX)\s*[-–—_]*\s*$"#,
                 with: "",
                 options: .regularExpression
             )
@@ -229,10 +229,10 @@ private struct RoyalDashboardView: View {
         // projects by their declared target directory rather than package name.
         // Bundled .3105 files live at the root of BundledPatches, not in
         // Documents/assetindexer.*. Display them immediately in both game tabs.
-        // Packages explicitly named FFMAX belong to FF MAX; the others to FF NORMAL.
+        // Packages with FFMAX or MAX suffix belong to FF MAX.
         let categoryPackages = bundledHSFiles.filter { url in
             let isMax = url.deletingPathExtension().lastPathComponent
-                .localizedCaseInsensitiveContains("FFMAX")
+                .range(of: #"(?i)(?:^|[\s_–—-])(?:FFMAX|MAX)\s*$"#, options: .regularExpression) != nil
             switch selectedCategory {
             case "FF MAX": return isMax
             case "FF NORMAL": return !isMax
@@ -291,15 +291,25 @@ private struct RoyalDashboardView: View {
     private let panel = Color(red: 0.065, green: 0.005, blue: 0.012)
     private let outline = Color(red: 0.33, green: 0.075, blue: 0.095)
     private let categories: [(String, String)] = [
-        ("FF NORMAL", "shield.fill"), ("FF MAX", "shield.fill"),
-        ("APOSTADO", "shield.fill"),
-        ("HOLOGRAMA", "shield.fill"), ("TEXTURA", "shield.fill"),
-        ("OUTROS", "shield.fill")
+        ("FF NORMAL", "flame.fill"), ("FF MAX", "flame.fill"),
+        ("APOSTADO", "bolt.fill"),
+        ("HOLOGRAMA", "gamecontroller.fill"), ("TEXTURA", "crown.fill"),
+        ("OUTROS", "gearshape.fill")
     ]
 
     var body: some View {
         ZStack {
-            Color(red: 0.035, green: 0, blue: 0.007).ignoresSafeArea()
+            LinearGradient(
+                colors: [Color(red: 0.14, green: 0.018, blue: 0.035),
+                         Color(red: 0.025, green: 0.003, blue: 0.009),
+                         Color(red: 0.085, green: 0.009, blue: 0.022)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            .overlay {
+                RadialGradient(colors: [red.opacity(0.13), .clear],
+                               center: .topTrailing, startRadius: 0, endRadius: 380)
+            }
+            .ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel
@@ -353,8 +363,8 @@ private struct RoyalDashboardView: View {
         VStack(spacing: 3) {
             Image(systemName: "flame.fill")
                 .font(.system(size: 14, weight: .bold))
-            Text("HS VIPS")
-                .font(.custom("Montserrat-Bold", size: 10))
+            Text("HS")
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
                 .tracking(0.6)
         }
         .foregroundStyle(Color(red: 1.0, green: 0.32, blue: 0.37))
@@ -370,7 +380,7 @@ private struct RoyalDashboardView: View {
         .padding(.top, 5)
         .padding(.bottom, 4)
         .background(Color.clear)
-        .accessibilityLabel("HS VIPS")
+        .accessibilityLabel("HS")
     }
 
     private var iphoneModelName: String {
@@ -411,7 +421,7 @@ private struct RoyalDashboardView: View {
     private var statusPanel: some View {
         VStack(spacing: 18) {
             HStack {
-                Text("STATUS DO DISPOSITIVO").font(.custom("Montserrat-Bold", size: 17)).tracking(2)
+                Text("STATUS DO DISPOSITIVO").font(.system(size: 17, weight: .heavy, design: .rounded)).tracking(2)
                 Spacer()
                 Circle().fill(red).frame(width: 9, height: 9)
             }
@@ -436,7 +446,7 @@ private struct RoyalDashboardView: View {
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(tint.opacity(0.35)))
             Text(label).foregroundStyle(.gray)
             Spacer(minLength: 4)
-            Text(value).font(.custom("Montserrat-Bold", size: 15))
+            Text(value).font(.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(label == "Suporte" ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
@@ -449,7 +459,7 @@ private struct RoyalDashboardView: View {
                     Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" { refreshAssetFiles() } } label: {
                         VStack(spacing: 7) {
                             Image(systemName: item.1).font(.system(size: 19, weight: .bold))
-                            Text(item.0).font(.custom("Montserrat-Bold", size: 10))
+                            Text(item.0).font(.system(size: 10, weight: .heavy, design: .rounded))
                                 .tracking(0).lineLimit(1).minimumScaleFactor(0.5)
                         }
                         .foregroundStyle(selectedCategory == item.0 ? .white : .gray)
@@ -480,13 +490,13 @@ private struct RoyalDashboardView: View {
                                         .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline, lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(file.name)
-                                            .font(.custom("Montserrat-Bold", size: 15))
+                                            .font(.system(size: 15, weight: .heavy, design: .rounded))
                                             .foregroundStyle(.white)
                                             .lineLimit(3)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(selectedCategory)
-                                            .font(.custom("Montserrat-Bold", size: 11))
+                                            .font(.system(size: 11, weight: .heavy, design: .rounded))
                                             .tracking(1)
                                             .foregroundStyle(red)
                                     }
@@ -698,7 +708,7 @@ private struct RoyalDashboardView: View {
     private func launchButton(_ title: String) -> some View {
         Button { openFreeFire(title) } label: {
             Label(title, systemImage: "play.fill")
-                .font(.custom("Montserrat-Bold", size: 14))
+                .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 58)
                 .background(red.opacity(0.07), in: RoundedRectangle(cornerRadius: 17))
                 .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline, lineWidth: 1.3))
@@ -719,7 +729,7 @@ private struct RoyalDashboardView: View {
                 .foregroundStyle(red).frame(width: 55, height: 55)
                 .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 17))
                 .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline))
-            Text(title).font(.custom("Montserrat-Bold", size: 18))
+            Text(title).font(.system(size: 18, weight: .heavy, design: .rounded))
                 .tracking(2).foregroundStyle(.white).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             Circle().fill(red).frame(width: 8, height: 8)
