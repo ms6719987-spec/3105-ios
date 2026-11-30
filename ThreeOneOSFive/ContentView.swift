@@ -232,6 +232,8 @@ private struct RoyalDashboardView: View {
         // Documents/assetindexer.*. Display them immediately in both game tabs.
         // Packages explicitly named FFMAX belong to FF MAX; the others to FF NORMAL.
         let categoryPackages = bundledHSFiles.filter { url in
+            let isApostado = url.deletingPathExtension().lastPathComponent.hasSuffix(" APOSTADO")
+            if isApostado { return selectedCategory == "APOSTADO" }
             let isMax = url.deletingPathExtension().lastPathComponent
                 .localizedCaseInsensitiveContains("MAX")
             switch selectedCategory {
@@ -252,16 +254,17 @@ private struct RoyalDashboardView: View {
             if let data = try? PatchProjectLibrary.readPackage(at: url),
                let summary = try? PatchPackageCodec.inspect(data),
                let existing = patchStore.items.first(where: { $0.id == summary.packageID && $0.project != nil }) {
-                return ListedFile(id: "project-\(existing.id)", name: cleanPatchName(url.deletingPathExtension().lastPathComponent))
+                return ListedFile(id: "project-\(existing.id)", name: cleanPatchName(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " APOSTADO", with: "")))
             }
-            return ListedFile(id: url.path, name: cleanPatchName(url.deletingPathExtension().lastPathComponent))
+            return ListedFile(id: url.path, name: cleanPatchName(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " APOSTADO", with: "")))
         }
         let installed = patchStore.items.compactMap { item -> ListedFile? in
             guard let project = item.project, item.canInspectContents,
                   !bundledPackageIDs.contains(item.id) else { return nil }
             let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
             guard paths.contains(where: { path in
-                path.split(separator: "/").contains(where: { component in
+                if selectedCategory == "APOSTADO" { return ("/" + path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") }
+                return path.split(separator: "/").contains(where: { component in
                     String(component).lowercased() == "assetindexer.\(assetId.lowercased())"
                 })
             }) else { return nil }
@@ -293,7 +296,7 @@ private struct RoyalDashboardView: View {
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"),
-        ("APOSTADO", "skull.fill"),
+        ("APOSTADO", "bolt.fill"),
         ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")
     ]
 
@@ -685,10 +688,10 @@ private struct RoyalDashboardView: View {
         var found: [URL] = []
         for case let url as URL in enumerator {
             guard url.pathExtension.lowercased() == "3105",
-                  url.deletingLastPathComponent().pathComponents.contains(where: { component in
+                  (selectedCategory == "APOSTADO" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") : url.deletingLastPathComponent().pathComponents.contains(where: { component in
                       let name = component.lowercased()
                       return name == "assetindexer.\(assetId.lowercased())"
-                  }),
+                  })),
                   (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
             found.append(url)
             if found.count >= 200 { break }
