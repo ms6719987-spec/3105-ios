@@ -204,6 +204,9 @@ private struct RoyalDashboardView: View {
     @State private var matchingAssetFiles: [URL] = []
     @State private var bundledHSFiles: [URL] = []
     private func cleanPatchName(_ name: String) -> String {
+        if name.lowercased() == "pers dimitri" { return "PERS - DIMITRI" }
+        if name.lowercased() == "pers alok22" { return "PERS - ALOK 22" }
+        if name.lowercased() == "pers alok2" { return "PERS - ALOK 2" }
         if name.lowercased() == "pers santino-2" { return "PERS - SANTINO" }
         let normalized = name
             .replacingOccurrences(of: "PESCOC╠ºO", with: "PESCOÇO")
@@ -234,7 +237,7 @@ private struct RoyalDashboardView: View {
         // Packages explicitly named FFMAX belong to FF MAX; the others to FF NORMAL.
         let categoryPackages = bundledHSFiles.filter { url in
             let stem = url.deletingPathExtension().lastPathComponent.lowercased()
-            if stem == "pers santino-2" || stem.hasPrefix("optionalab_avatar") { return selectedCategory == "TEXTURA" }
+            if stem == "pers dimitri" || stem == "pers alok22" || stem == "pers alok2" || stem == "pers santino-2" || stem.hasPrefix("optionalab_avatar") { return selectedCategory == "TEXTURA" }
             let isApostado = url.deletingPathExtension().lastPathComponent.hasSuffix(" APOSTADO")
             if isApostado { return selectedCategory == "APOSTADO" }
             let isMax = url.deletingPathExtension().lastPathComponent
@@ -475,15 +478,15 @@ private struct RoyalDashboardView: View {
                                 activateListedFile(file)
                             } label: {
                                 HStack(spacing: 14) {
-                                    Image(selectedCategory == "TEXTURA" && file.name == "PERS - SANTINO" ? "SantinoSkin" : "HSCardIcon")
+                                    Image(selectedCategory == "TEXTURA" ? (["PERS - DIMITRI": "DimitriSkin", "PERS - ALOK 22": "Alok22Skin", "PERS - ALOK 2": "AlokSkin", "PERS - SANTINO": "SantinoSkin"][file.name] ?? "HSCardIcon") : "HSCardIcon")
                                         .resizable()
                                         .scaledToFit()
                                         .padding(2)
-                                        .frame(width: selectedCategory == "TEXTURA" ? 80 : 47, height: selectedCategory == "TEXTURA" ? 100 : 47)
+                                        .frame(width: selectedCategory == "TEXTURA" ? 64 : 47, height: selectedCategory == "TEXTURA" ? 80 : 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline.opacity(0.8), lineWidth: 1))
+                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline.opacity(selectedCategory == "TEXTURA" ? 0 : 0.8), lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(file.name)
+                                        Text(file.name == "PERS - ALOK 22" ? "PERS - ALOK 2" : file.name)
                                             .font(.system(size: 14, weight: .black, design: .rounded))
                                             .tracking(0.3)
                                             .foregroundStyle(.white)
@@ -505,7 +508,7 @@ private struct RoyalDashboardView: View {
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .frame(height: selectedCategory == "TEXTURA" ? 124 : 82, alignment: .center)
+                                .frame(height: selectedCategory == "TEXTURA" ? 100 : 82, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
                                 .overlay {
                                     TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
