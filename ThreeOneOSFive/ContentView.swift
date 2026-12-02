@@ -464,8 +464,8 @@ private struct RoyalDashboardView: View {
                                     Image(selectedCategory == "TEXTURA" ? (["PERS - DIMITRI": "DimitriSkin", "PERS - ALOK 22": "Alok22Skin", "PERS - ALOK 2": "AlokSkin", "PERS - SANTINO": "SantinoSkin"][file.name] ?? "HSCardIcon") : "HSCardIcon")
                                         .resizable()
                                         .scaledToFit()
-                                        .padding(selectedCategory == "TEXTURA" ? 0 : 2)
-                                        .frame(width: selectedCategory == "TEXTURA" ? 64 : 47, height: selectedCategory == "TEXTURA" ? 64 : 47)
+                                        .padding(2)
+                                        .frame(width: selectedCategory == "TEXTURA" ? 64 : 47, height: selectedCategory == "TEXTURA" ? 80 : 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
                                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline.opacity(selectedCategory == "TEXTURA" ? 0 : 0.8), lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
@@ -477,7 +477,7 @@ private struct RoyalDashboardView: View {
                                             .minimumScaleFactor(0.8)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                        Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory == "APOSTADO" ? "CACHE" : "AVATAR")
+                                        Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory)
                                             .font(.system(size: 9, weight: .heavy, design: .rounded))
                                             .tracking(2)
                                             .foregroundStyle(red)
@@ -500,13 +500,13 @@ private struct RoyalDashboardView: View {
                                             gradient: Gradient(stops: [
                                                 .init(color: outline, location: 0),
                                                 .init(color: outline, location: 0.79),
-                                                .init(color: red.opacity(0.82), location: 0.88),
-                                                .init(color: red.opacity(1.0), location: 0.92),
+                                                .init(color: red.opacity(0.65), location: 0.88),
+                                                .init(color: red.opacity(0.85), location: 0.92),
                                                 .init(color: outline, location: 1)
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 20)
                                             .strokeBorder(led, lineWidth: 1.2)
-                                            .shadow(color: .red.opacity(0.30), radius: 2.2)
+                                            .shadow(color: .red.opacity(0.15), radius: 1.5)
                                     }
                                     .allowsHitTesting(false)
                                 }
