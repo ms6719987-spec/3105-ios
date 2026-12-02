@@ -1,0 +1,7 @@
+EXTERNAL — reconstrução independente
+
+Codemagic: envie o conteúdo deste ZIP para a raiz de um repositório Git. Selecione o workflow external-ios e inicie o build. O projeto Xcode é gerado automaticamente por XcodeGen. O resultado esperado é dist/External.ipa, sem assinatura. Para instalar, é necessário assinar o aplicativo por um método autorizado.
+
+Mac local: instale Xcode e XcodeGen (brew install xcodegen), execute xcodegen generate e abra External.xcodeproj.
+
+Inclui interface SwiftUI, projetos e importação local .3105. Não recupera o decodificador nem aplicação de patches em outros apps. Ícone original ampliado para 1024 px. Bundle ID independente. Não houve compilação iOS neste ambiente Linux.
