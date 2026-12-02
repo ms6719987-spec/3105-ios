@@ -477,7 +477,7 @@ private struct RoyalDashboardView: View {
                                             .minimumScaleFactor(0.8)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                        Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory)
+                                        Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory == "APOSTADO" ? "CACHE" : "AVATAR")
                                             .font(.system(size: 9, weight: .heavy, design: .rounded))
                                             .tracking(2)
                                             .foregroundStyle(red)
