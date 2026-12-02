@@ -204,6 +204,7 @@ private struct RoyalDashboardView: View {
     @State private var matchingAssetFiles: [URL] = []
     @State private var bundledHSFiles: [URL] = []
     private func cleanPatchName(_ name: String) -> String {
+        if name.lowercased() == "pers santino-2" { return "PERS - SANTINO" }
         let normalized = name
             .replacingOccurrences(of: "PESCOC╠ºO", with: "PESCOÇO")
             .replacingOccurrences(of: "PESCOÇO", with: "PESCOÇO")
@@ -232,6 +233,8 @@ private struct RoyalDashboardView: View {
         // Documents/assetindexer.*. Display them immediately in both game tabs.
         // Packages explicitly named FFMAX belong to FF MAX; the others to FF NORMAL.
         let categoryPackages = bundledHSFiles.filter { url in
+            let stem = url.deletingPathExtension().lastPathComponent.lowercased()
+            if stem == "pers santino-2" || stem.hasPrefix("optionalab_avatar") { return selectedCategory == "TEXTURA" }
             let isApostado = url.deletingPathExtension().lastPathComponent.hasSuffix(" APOSTADO")
             if isApostado { return selectedCategory == "APOSTADO" }
             let isMax = url.deletingPathExtension().lastPathComponent
@@ -263,6 +266,7 @@ private struct RoyalDashboardView: View {
                   !bundledPackageIDs.contains(item.id) else { return nil }
             let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
             guard paths.contains(where: { path in
+                if selectedCategory == "TEXTURA" { return path.split(separator: "/").contains { $0.lowercased().hasPrefix("optionalab_avatar") } }
                 if selectedCategory == "APOSTADO" { return ("/" + path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") }
                 return path.split(separator: "/").contains(where: { component in
                     String(component).lowercased() == "assetindexer.\(assetId.lowercased())"
@@ -443,7 +447,7 @@ private struct RoyalDashboardView: View {
             ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
-                    Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" || item.0 == "APOSTADO" { refreshAssetFiles() } } label: {
+                    Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" || item.0 == "APOSTADO" || item.0 == "TEXTURA" { refreshAssetFiles() } } label: {
                         HStack(spacing: 8) {
                             Image(systemName: item.1).font(.system(size: 13, weight: .bold))
                             Text(item.0).font(.system(size: 12, weight: .bold))
@@ -458,7 +462,7 @@ private struct RoyalDashboardView: View {
                 }
             }
             }
-            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "APOSTADO" {
+            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "APOSTADO" || selectedCategory == "TEXTURA" {
                 if listedFiles.isEmpty {
                     Text("Nenhum arquivo .3105 disponível para \(selectedCategory).")
                         .foregroundStyle(Color(white: 0.72)).font(.system(size: 13))
@@ -471,11 +475,11 @@ private struct RoyalDashboardView: View {
                                 activateListedFile(file)
                             } label: {
                                 HStack(spacing: 14) {
-                                    Image("HSCardIcon")
+                                    Image(selectedCategory == "TEXTURA" && file.name == "PERS - SANTINO" ? "SantinoSkin" : "HSCardIcon")
                                         .resizable()
                                         .scaledToFit()
                                         .padding(2)
-                                        .frame(width: 47, height: 47)
+                                        .frame(width: selectedCategory == "TEXTURA" ? 80 : 47, height: selectedCategory == "TEXTURA" ? 100 : 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
                                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline.opacity(0.8), lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
@@ -487,7 +491,7 @@ private struct RoyalDashboardView: View {
                                             .minimumScaleFactor(0.8)
                                             .multilineTextAlignment(.leading)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                        Text(selectedCategory)
+                                        Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory)
                                             .font(.system(size: 9, weight: .heavy, design: .rounded))
                                             .tracking(2)
                                             .foregroundStyle(red)
@@ -501,7 +505,7 @@ private struct RoyalDashboardView: View {
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .frame(height: 82, alignment: .center)
+                                .frame(height: selectedCategory == "TEXTURA" ? 124 : 82, alignment: .center)
                                 .background(Color.black, in: RoundedRectangle(cornerRadius: 20))
                                 .overlay {
                                     TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
@@ -688,7 +692,7 @@ private struct RoyalDashboardView: View {
         var found: [URL] = []
         for case let url as URL in enumerator {
             guard url.pathExtension.lowercased() == "3105",
-                  (selectedCategory == "APOSTADO" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") : url.deletingLastPathComponent().pathComponents.contains(where: { component in
+                  (selectedCategory == "TEXTURA" ? url.lastPathComponent.lowercased().hasPrefix("optionalab_avatar") : selectedCategory == "APOSTADO" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") : url.deletingLastPathComponent().pathComponents.contains(where: { component in
                       let name = component.lowercased()
                       return name == "assetindexer.\(assetId.lowercased())"
                   })),
