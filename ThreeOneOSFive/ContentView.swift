@@ -303,7 +303,7 @@ private struct RoyalDashboardView: View {
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"),
-        ("APOSTADO", "bolt.fill"),
+        // ("APOSTADO", "bolt.fill"), // Temporariamente ocultada
         ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")
     ]
 
