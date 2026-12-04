@@ -169,13 +169,9 @@ private struct LicenseGate<Content: View>: View {
     private let content: () -> Content
     init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
 
-    private struct Payload: Decodable {
-        let usuarios: [License]
-    }
-    private struct License: Decodable {
-        let login: String
-        let ativo: Bool
-        let validade: String
+    private struct LicenseResponse: Decodable {
+        let allowed: Bool
+        let message: String
     }
 
     var body: some View {
@@ -183,50 +179,57 @@ private struct LicenseGate<Content: View>: View {
             if authorized {
                 content()
             } else {
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    RadialGradient(colors: [Color.red.opacity(0.23), .black], center: .top, startRadius: 5, endRadius: 420).ignoresSafeArea()
-                    ScrollView {
-                        VStack(spacing: 24) {
-                            HStack(spacing: 7) {
-                                Circle().fill(Color.red).frame(width: 6, height: 6).shadow(color: .red, radius: 6)
-                                Text("PRIVATE ACCESS").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(3)
-                            }.foregroundColor(.red)
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 24).fill(Color.red.opacity(0.08)).frame(width: 86, height: 86)
-                                RoundedRectangle(cornerRadius: 24).stroke(Color.red.opacity(0.8), lineWidth: 1).frame(width: 86, height: 86).shadow(color: .red, radius: 12)
-                                Image(systemName: "lock.shield.fill").font(.system(size: 40, weight: .semibold)).foregroundColor(.red).shadow(color: .red.opacity(0.7), radius: 8)
-                            }
-                            VStack(spacing: 7) {
-                                Text("TEUS7X").font(.system(size: 42, weight: .black, design: .rounded)).italic().tracking(3).foregroundColor(.red).shadow(color: .red.opacity(0.65), radius: 12)
-                                Text("SISTEMA DE ACESSO").font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(3).foregroundColor(.gray)
-                            }
-                            VStack(alignment: .leading, spacing: 15) {
-                                Text("LOGIN").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(2).foregroundColor(.red)
-                                HStack(spacing: 12) {
-                                    Image(systemName: "person.crop.circle").foregroundColor(.red)
-                                    TextField("Insira seu login", text: $login)
-                                        .textInputAutocapitalization(.never).autocorrectionDisabled(true)
-                                        .foregroundColor(.white).disabled(busy).onSubmit { submit() }
-                                }.padding(16).background(Color.black.opacity(0.7))
-                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.red.opacity(0.45), lineWidth: 1))
-                                Button(action: submit) {
-                                    HStack {
-                                        Spacer()
-                                        if busy { ProgressView().tint(.white) }
-                                        else { Text("ENTRAR").font(.system(size: 15, weight: .black, design: .rounded)).tracking(2) }
-                                        Spacer()
-                                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
-                                    }.padding(16).foregroundColor(.white)
-                                        .background(LinearGradient(colors: [.red, Color(red: 0.55, green: 0, blue: 0.03)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .clipShape(RoundedRectangle(cornerRadius: 10)).shadow(color: .red.opacity(0.4), radius: 9)
-                                }.disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.red).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
-                            }.padding(20).background(Color(red: 0.055, green: 0.025, blue: 0.03))
-                                .clipShape(RoundedRectangle(cornerRadius: 18))
-                                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.red.opacity(0.35), lineWidth: 1))
-                            Text("ACESSO EXCLUSIVO  /  TEUS7X").font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(2).foregroundColor(.gray)
-                        }.padding(.horizontal, 28).padding(.vertical, 40).frame(maxWidth: 420).frame(maxWidth: .infinity)
+                GeometryReader { geometry in
+                    ZStack {
+                        Color.black.ignoresSafeArea()
+                        LinearGradient(colors: [Color(red: 0.045, green: 0.025, blue: 0.03), Color(red: 0.14, green: 0.035, blue: 0.025), .black], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 24)
+                                VStack(spacing: 25) {
+                                    Image(systemName: "crown.fill")
+                                        .font(.system(size: 44, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .shadow(color: .red.opacity(0.65), radius: 16)
+                                    Text("EXTERNAL")
+                                        .font(.system(size: 32, weight: .black, design: .rounded))
+                                        .tracking(4).foregroundColor(Color(red: 1, green: 0.15, blue: 0.2))
+                                    Text("ENTRAR NA SUA CONTA")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .tracking(2.5).foregroundColor(.white.opacity(0.7))
+                                    VStack(spacing: 14) {
+                                        HStack(spacing: 14) {
+                                            Image(systemName: "lock.fill").foregroundColor(Color(red: 1, green: 0.25, blue: 0.28))
+                                            TextField("Key", text: $login)
+                                                .textInputAutocapitalization(.never).autocorrectionDisabled(true)
+                                                .foregroundColor(.white).disabled(busy).onSubmit { submit() }
+                                        }.padding(.horizontal, 16).frame(height: 48)
+                                            .background(Color.white.opacity(0.065))
+                                            .clipShape(RoundedRectangle(cornerRadius: 15))
+                                            .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.12), lineWidth: 1))
+                                        Button(action: submit) {
+                                            HStack {
+                                                if busy { ProgressView().tint(.white) }
+                                                else { Text("ENTRAR").font(.system(size: 15, weight: .bold)).tracking(2) }
+                                                Spacer()
+                                                Image(systemName: "arrow.right").font(.system(size: 17, weight: .semibold))
+                                            }.padding(.horizontal, 18).frame(height: 52).foregroundColor(.white)
+                                                .background(LinearGradient(colors: [Color(red: 1, green: 0.22, blue: 0.27), Color(red: 0.63, green: 0.015, blue: 0.035)], startPoint: .leading, endPoint: .trailing))
+                                                .clipShape(RoundedRectangle(cornerRadius: 15))
+                                                .shadow(color: .red.opacity(0.25), radius: 12)
+                                        }.disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                        if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.red).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
+                                    }.padding(20)
+                                        .background(Color.black.opacity(0.35))
+                                        .clipShape(RoundedRectangle(cornerRadius: 22))
+                                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.red.opacity(0.25), lineWidth: 1))
+                                }.frame(maxWidth: 420)
+                                Spacer(minLength: 32)
+                                Text("© Teus ios").font(.system(size: 12, weight: .medium)).foregroundColor(Color(red: 1, green: 0.28, blue: 0.3))
+                                    .padding(.bottom, 20)
+                            }.padding(.horizontal, 26).frame(maxWidth: .infinity)
+                                .frame(minHeight: geometry.size.height)
+                        }.scrollIndicators(.hidden)
                     }
                 }.preferredColorScheme(.dark)
             }
@@ -257,25 +260,22 @@ private struct LicenseGate<Content: View>: View {
         busy = true
         defer { busy = false }
         do {
-            var request = URLRequest(url: URL(string: "https://pastebin.com/raw/Yx6CZ8Sm")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            guard let deviceID = UIDevice.current.identifierForVendor?.uuidString else {
+                authorized = false
+                message = "Não foi possível identificar o dispositivo."
+                return
+            }
+            var request = URLRequest(url: URL(string: "https://obivuyrvwlfaxmfmhuqx.supabase.co/functions/v1/smooth-function")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("sb_publishable_AC-kA9ebjSMQSe7GBGbCfA_-4zKuTDU", forHTTPHeaderField: "apikey")
+            request.httpBody = try JSONEncoder().encode(["login": value, "device_id": deviceID])
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            let payload = try JSONDecoder().decode(Payload.self, from: data)
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.calendar = Calendar(identifier: .gregorian)
-            formatter.timeZone = TimeZone(identifier: "America/Sao_Paulo")
-            formatter.dateFormat = "yyyy-MM-dd"
-            formatter.isLenient = false
-            let today = formatter.string(from: Date())
-            let matches = payload.usuarios.filter { $0.login == value }
-            guard matches.count == 1, let license = matches.first, license.ativo,
-                  let expiry = formatter.date(from: license.validade), formatter.string(from: expiry) == license.validade,
-                  license.validade >= today else {
+            let result = try JSONDecoder().decode(LicenseResponse.self, from: data)
+            guard result.allowed else {
                 authorized = false
-                savedLogin = ""
-                message = "Login inválido, desativado ou expirado."
+                message = result.message
                 return
             }
             savedLogin = value
