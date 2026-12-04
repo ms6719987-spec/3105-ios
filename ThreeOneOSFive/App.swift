@@ -24,6 +24,7 @@ struct ThreeOneOSFiveApp: App {
 
     var body: some Scene {
         WindowGroup {
+            LicenseGate {
             ContentView()
                 .environmentObject(appState)
                 .environmentObject(patchDraftCoordinator)
@@ -45,6 +46,7 @@ struct ThreeOneOSFiveApp: App {
             }
             .onOpenURL { url in
                 patchDraftCoordinator.presentImport(url)
+            }
             }
         }
     }
@@ -152,6 +154,115 @@ class AppState: ObservableObject {
                     log("app: kernel exploit failed — relaunch the app before retrying")
                 }
             }
+        }
+    }
+}
+
+
+private struct LicenseGate<Content: View>: View {
+    @AppStorage("license.savedLogin") private var savedLogin = ""
+    @Environment(\.scenePhase) private var phase
+    @State private var login = ""
+    @State private var authorized = false
+    @State private var busy = false
+    @State private var message = ""
+    private let content: () -> Content
+    init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
+
+    private struct Payload: Decodable {
+        let usuarios: [License]
+    }
+    private struct License: Decodable {
+        let login: String
+        let ativo: Bool
+        let validade: String
+    }
+
+    var body: some View {
+        Group {
+            if authorized {
+                content()
+            } else {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    VStack(spacing: 22) {
+                        Image(systemName: "lock.shield").font(.system(size: 48)).foregroundColor(.red)
+                        Text("ACESSO").font(.system(size: 30, weight: .heavy, design: .rounded)).foregroundColor(.red)
+                        TextField("Seu login", text: $login)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
+                            .padding(16)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red.opacity(0.6)))
+                            .disabled(busy)
+                            .onSubmit { submit() }
+                        Button(action: submit) {
+                            Group {
+                                if busy { ProgressView().tint(.white) }
+                                else { Text("ENTRAR").fontWeight(.bold) }
+                            }.frame(maxWidth: .infinity).padding(16)
+                            .background(Color.red).foregroundColor(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }.disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.red).multilineTextAlignment(.center) }
+                    }.padding(28).frame(maxWidth: 420)
+                }.preferredColorScheme(.dark)
+            }
+        }
+        .task {
+            login = savedLogin
+            if !savedLogin.isEmpty { await verify(savedLogin) }
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch { break }
+                if phase == .active && authorized && !busy { await verify(savedLogin) }
+            }
+        }
+        .onChange(of: phase) { value in
+            if value == .active && authorized && !busy {
+                Task { await verify(savedLogin) }
+            }
+        }
+    }
+
+    private func submit() {
+        let value = login.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy, !value.isEmpty else { return }
+        Task { await verify(value) }
+    }
+
+    @MainActor private func verify(_ value: String) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            var request = URLRequest(url: URL(string: "https://pastebin.com/raw/Yx6CZ8Sm")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let payload = try JSONDecoder().decode(Payload.self, from: data)
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.timeZone = TimeZone(identifier: "America/Sao_Paulo")
+            formatter.dateFormat = "yyyy-MM-dd"
+            formatter.isLenient = false
+            let today = formatter.string(from: Date())
+            let matches = payload.usuarios.filter { $0.login == value }
+            guard matches.count == 1, let license = matches.first, license.ativo,
+                  let expiry = formatter.date(from: license.validade), formatter.string(from: expiry) == license.validade,
+                  license.validade >= today else {
+                authorized = false
+                savedLogin = ""
+                message = "Login inválido, desativado ou expirado."
+                return
+            }
+            savedLogin = value
+            message = ""
+            authorized = true
+        } catch {
+            authorized = false
+            message = "Não foi possível verificar o acesso. Tente novamente."
         }
     }
 }
