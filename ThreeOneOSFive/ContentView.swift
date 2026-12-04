@@ -198,7 +198,7 @@ private extension AppSection {
 
 // Custom dashboard presentation. Existing Installed functionality remains available.
 private struct RoyalDashboardView: View {
-    @Environment(\.licenseDaysRemaining) private var licenseDaysRemaining
+    @Environment(\.licenseExpiry) private var licenseExpiry
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
 
@@ -408,8 +408,12 @@ private struct RoyalDashboardView: View {
                 statusRow("checkmark.seal.fill", "Suporte", dispositivoSuportado ? "SUPORTADO" : "NÃO SUPORTADO", dispositivoSuportado ? .green : .red)
             }.buttonStyle(.plain)
             statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
-            if let days = licenseDaysRemaining {
-                statusRow("key.fill", "Licença", days == 0 ? "Vence hoje" : (days == 1 ? "1 dia restante" : "\(days) dias restantes"), days <= 3 ? .red : .green)
+            if let expiry = licenseExpiry {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let seconds = max(0, Int(ceil(expiry.timeIntervalSince(context.date))))
+                    let value = String(format: "%dd %02dh %02dm %02ds", seconds / 86400, (seconds / 3600) % 24, (seconds / 60) % 60, seconds % 60)
+                    statusRow("key.fill", "Licença", value, seconds <= 259200 ? .red : .green)
+                }
             } else {
                 statusRow("key.fill", "Licença", "Indisponível", .gray)
             }

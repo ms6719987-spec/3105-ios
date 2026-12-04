@@ -160,11 +160,11 @@ class AppState: ObservableObject {
 
 
 struct LicenseExpiryKey: EnvironmentKey {
-    static let defaultValue: Int? = nil
+    static let defaultValue: Date? = nil
 }
 
 extension EnvironmentValues {
-    var licenseDaysRemaining: Int? {
+    var licenseExpiry: Date? {
         get { self[LicenseExpiryKey.self] }
         set { self[LicenseExpiryKey.self] = newValue }
     }
@@ -175,7 +175,7 @@ private struct LicenseGate<Content: View>: View {
     @Environment(\.scenePhase) private var phase
     @State private var login = ""
     @State private var authorized = false
-    @State private var daysRemaining: Int?
+    @State private var expiryDate: Date?
     @State private var busy = false
     @State private var message = ""
     private let content: () -> Content
@@ -190,7 +190,7 @@ private struct LicenseGate<Content: View>: View {
     var body: some View {
         Group {
             if authorized {
-                content().environment(\.licenseDaysRemaining, daysRemaining)
+                content().environment(\.licenseExpiry, expiryDate)
             } else {
                 GeometryReader { geometry in
                     ZStack {
@@ -255,6 +255,17 @@ private struct LicenseGate<Content: View>: View {
                 if phase == .active && authorized && !busy { await verify(savedLogin) }
             }
         }
+        .task(id: expiryDate) {
+            guard let deadline = expiryDate else { return }
+            while !Task.isCancelled {
+                if Date() >= deadline {
+                    authorized = false
+                    message = "Key expirada"
+                    return
+                }
+                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+            }
+        }
         .onChange(of: phase) { value in
             if value == .active && authorized && !busy {
                 Task { await verify(savedLogin) }
@@ -291,7 +302,7 @@ private struct LicenseGate<Content: View>: View {
                 message = result.message
                 return
             }
-            daysRemaining = nil
+            expiryDate = nil
             if let expiry = result.validade {
                 var calendar = Calendar(identifier: .gregorian)
                 calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -301,8 +312,13 @@ private struct LicenseGate<Content: View>: View {
                 formatter.timeZone = calendar.timeZone
                 formatter.dateFormat = "yyyy-MM-dd"
                 if let date = formatter.date(from: expiry) {
-                    daysRemaining = max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: date).day ?? 0)
+                    expiryDate = calendar.date(byAdding: .day, value: 1, to: date)
                 }
+            }
+            guard let deadline = expiryDate, deadline > Date() else {
+                authorized = false
+                message = "Validade ausente ou expirada"
+                return
             }
             savedLogin = value
             message = ""
