@@ -185,28 +185,49 @@ private struct LicenseGate<Content: View>: View {
             } else {
                 ZStack {
                     Color.black.ignoresSafeArea()
-                    VStack(spacing: 22) {
-                        Image(systemName: "lock.shield").font(.system(size: 48)).foregroundColor(.red)
-                        Text("ACESSO").font(.system(size: 30, weight: .heavy, design: .rounded)).foregroundColor(.red)
-                        TextField("Seu login", text: $login)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled(true)
-                            .padding(16)
-                            .background(Color.white.opacity(0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.red.opacity(0.6)))
-                            .disabled(busy)
-                            .onSubmit { submit() }
-                        Button(action: submit) {
-                            Group {
-                                if busy { ProgressView().tint(.white) }
-                                else { Text("ENTRAR").fontWeight(.bold) }
-                            }.frame(maxWidth: .infinity).padding(16)
-                            .background(Color.red).foregroundColor(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                        }.disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.red).multilineTextAlignment(.center) }
-                    }.padding(28).frame(maxWidth: 420)
+                    RadialGradient(colors: [Color.red.opacity(0.23), .black], center: .top, startRadius: 5, endRadius: 420).ignoresSafeArea()
+                    ScrollView {
+                        VStack(spacing: 24) {
+                            HStack(spacing: 7) {
+                                Circle().fill(Color.red).frame(width: 6, height: 6).shadow(color: .red, radius: 6)
+                                Text("PRIVATE ACCESS").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(3)
+                            }.foregroundColor(.red)
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 24).fill(Color.red.opacity(0.08)).frame(width: 86, height: 86)
+                                RoundedRectangle(cornerRadius: 24).stroke(Color.red.opacity(0.8), lineWidth: 1).frame(width: 86, height: 86).shadow(color: .red, radius: 12)
+                                Image(systemName: "lock.shield.fill").font(.system(size: 40, weight: .semibold)).foregroundColor(.red).shadow(color: .red.opacity(0.7), radius: 8)
+                            }
+                            VStack(spacing: 7) {
+                                Text("TEUS7X").font(.system(size: 42, weight: .black, design: .rounded)).italic().tracking(3).foregroundColor(.red).shadow(color: .red.opacity(0.65), radius: 12)
+                                Text("SISTEMA DE ACESSO").font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(3).foregroundColor(.gray)
+                            }
+                            VStack(alignment: .leading, spacing: 15) {
+                                Text("LOGIN").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(2).foregroundColor(.red)
+                                HStack(spacing: 12) {
+                                    Image(systemName: "person.crop.circle").foregroundColor(.red)
+                                    TextField("Insira seu login", text: $login)
+                                        .textInputAutocapitalization(.never).autocorrectionDisabled(true)
+                                        .foregroundColor(.white).disabled(busy).onSubmit { submit() }
+                                }.padding(16).background(Color.black.opacity(0.7))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.red.opacity(0.45), lineWidth: 1))
+                                Button(action: submit) {
+                                    HStack {
+                                        Spacer()
+                                        if busy { ProgressView().tint(.white) }
+                                        else { Text("ENTRAR").font(.system(size: 15, weight: .black, design: .rounded)).tracking(2) }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
+                                    }.padding(16).foregroundColor(.white)
+                                        .background(LinearGradient(colors: [.red, Color(red: 0.55, green: 0, blue: 0.03)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .clipShape(RoundedRectangle(cornerRadius: 10)).shadow(color: .red.opacity(0.4), radius: 9)
+                                }.disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.red).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
+                            }.padding(20).background(Color(red: 0.055, green: 0.025, blue: 0.03))
+                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.red.opacity(0.35), lineWidth: 1))
+                            Text("ACESSO EXCLUSIVO  /  TEUS7X").font(.system(size: 9, weight: .medium, design: .monospaced)).tracking(2).foregroundColor(.gray)
+                        }.padding(.horizontal, 28).padding(.vertical, 40).frame(maxWidth: 420).frame(maxWidth: .infinity)
+                    }
                 }.preferredColorScheme(.dark)
             }
         }
