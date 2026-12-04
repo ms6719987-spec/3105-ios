@@ -159,11 +159,23 @@ class AppState: ObservableObject {
 }
 
 
+struct LicenseExpiryKey: EnvironmentKey {
+    static let defaultValue: Int? = nil
+}
+
+extension EnvironmentValues {
+    var licenseDaysRemaining: Int? {
+        get { self[LicenseExpiryKey.self] }
+        set { self[LicenseExpiryKey.self] = newValue }
+    }
+}
+
 private struct LicenseGate<Content: View>: View {
     @AppStorage("license.savedLogin") private var savedLogin = ""
     @Environment(\.scenePhase) private var phase
     @State private var login = ""
     @State private var authorized = false
+    @State private var daysRemaining: Int?
     @State private var busy = false
     @State private var message = ""
     private let content: () -> Content
@@ -172,12 +184,13 @@ private struct LicenseGate<Content: View>: View {
     private struct LicenseResponse: Decodable {
         let allowed: Bool
         let message: String
+        let validade: String?
     }
 
     var body: some View {
         Group {
             if authorized {
-                content()
+                content().environment(\.licenseDaysRemaining, daysRemaining)
             } else {
                 GeometryReader { geometry in
                     ZStack {
@@ -277,6 +290,19 @@ private struct LicenseGate<Content: View>: View {
                 authorized = false
                 message = result.message
                 return
+            }
+            daysRemaining = nil
+            if let expiry = result.validade {
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+                let formatter = DateFormatter()
+                formatter.calendar = calendar
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                formatter.timeZone = calendar.timeZone
+                formatter.dateFormat = "yyyy-MM-dd"
+                if let date = formatter.date(from: expiry) {
+                    daysRemaining = max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: date).day ?? 0)
+                }
             }
             savedLogin = value
             message = ""

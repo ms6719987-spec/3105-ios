@@ -198,6 +198,7 @@ private extension AppSection {
 
 // Custom dashboard presentation. Existing Installed functionality remains available.
 private struct RoyalDashboardView: View {
+    @Environment(\.licenseDaysRemaining) private var licenseDaysRemaining
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
 
@@ -407,6 +408,11 @@ private struct RoyalDashboardView: View {
                 statusRow("checkmark.seal.fill", "Suporte", dispositivoSuportado ? "SUPORTADO" : "NÃO SUPORTADO", dispositivoSuportado ? .green : .red)
             }.buttonStyle(.plain)
             statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
+            if let days = licenseDaysRemaining {
+                statusRow("key.fill", "Licença", days == 0 ? "Vence hoje" : (days == 1 ? "1 dia restante" : "\(days) dias restantes"), days <= 3 ? .red : .green)
+            } else {
+                statusRow("key.fill", "Licença", "Indisponível", .gray)
+            }
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
