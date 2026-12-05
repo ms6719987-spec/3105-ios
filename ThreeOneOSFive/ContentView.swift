@@ -298,6 +298,8 @@ private struct RoyalDashboardView: View {
     @State private var bundledImportPrepared = false
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
+    @State private var successBanner: String? = nil
+    @State private var successBannerID = UUID()
     @State private var showSupport = false
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
@@ -310,15 +312,7 @@ private struct RoyalDashboardView: View {
 
     var body: some View {
         ZStack {
-            ZStack {
-                Color.black
-                LinearGradient(
-                    colors: [outline.opacity(0.65), .clear, .clear, outline.opacity(0.65)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            }
-            .ignoresSafeArea()
+            Color.black.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel
@@ -329,6 +323,13 @@ private struct RoyalDashboardView: View {
                 .padding(.top, 20)
             }
 
+        }
+        .overlay(alignment: .top) {
+            if let message = successBanner {
+                RoyalNotificationBanner(message: message)
+                    .padding(.top, 8)
+                    .allowsHitTesting(false)
+            }
         }
         .preferredColorScheme(.dark)
         .onAppear { prepareBundledImports() }
@@ -365,6 +366,15 @@ private struct RoyalDashboardView: View {
             Button("OK", role: .cancel) { }
         } message: {
             Text("As informações de suporte não estão configuradas neste projeto.")
+        }
+    }
+
+    private func presentSuccessBanner(_ message: String) {
+        let id = UUID()
+        successBannerID = id
+        successBanner = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            if successBannerID == id { successBanner = nil }
         }
     }
 
@@ -603,8 +613,7 @@ private struct RoyalDashboardView: View {
                     selectedAssetPath = nil
                     activationBusy = false
                     patchStore.reload()
-                    activationMessage = "Arquivo desativado e alterações restauradas."
-                    showActivationMessage = true
+                    presentSuccessBanner("HS DESATIVADO COM SUCESSO")
                 }
             } catch {
                 await MainActor.run {
@@ -668,8 +677,7 @@ private struct RoyalDashboardView: View {
                     selectedAssetPath = file.id
                     activationBusy = false
                     patchStore.reload()
-                    activationMessage = "Patch aplicado com sucesso."
-                    showActivationMessage = true
+                    presentSuccessBanner("HS ATIVADO COM SUCESSO")
                 }
             } catch {
                 await MainActor.run {
