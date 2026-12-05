@@ -1,1 +1,0 @@
-CINE: catálogo independente baseado na interface SwiftUI fornecida. Compile pelo Codemagic. Trailers abrem busca no YouTube; downloads não implementados. Imagens remotas não verificadas. Sem acesso oculto.
