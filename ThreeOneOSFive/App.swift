@@ -192,59 +192,39 @@ private struct LicenseGate<Content: View>: View {
             if authorized {
                 content().environment(\.licenseExpiry, expiryDate)
             } else {
-                GeometryReader { geometry in
-                    ZStack {
-                        Color.black.ignoresSafeArea()
-                        LinearGradient(colors: [Color(red: 0.045, green: 0.025, blue: 0.03), Color(red: 0.14, green: 0.035, blue: 0.025), .black], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                Spacer(minLength: 24)
-                                VStack(spacing: 25) {
-                                    Image(systemName: "crown.fill")
-                                        .font(.system(size: 44, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .shadow(color: .red.opacity(0.65), radius: 16)
-                                    Text("EXTERNAL")
-                                        .font(.system(size: 32, weight: .black, design: .rounded))
-                                        .tracking(4).foregroundColor(Color(red: 1, green: 0.15, blue: 0.2))
-                                    Text("ENTRAR NA SUA CONTA")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .tracking(2.5).foregroundColor(.white.opacity(0.7))
-                                    VStack(spacing: 14) {
-                                        HStack(spacing: 14) {
-                                            Image(systemName: "lock.fill").foregroundColor(Color(red: 1, green: 0.25, blue: 0.28))
-                                            TextField("Key", text: $login)
-                                                .textInputAutocapitalization(.never).autocorrectionDisabled(true)
-                                                .foregroundColor(.white).disabled(busy).onSubmit { submit() }
-                                        }.padding(.horizontal, 16).frame(height: 48)
-                                            .background(Color.white.opacity(0.065))
-                                            .clipShape(RoundedRectangle(cornerRadius: 15))
-                                            .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.12), lineWidth: 1))
-                                        Button(action: submit) {
-                                            HStack {
-                                                if busy { ProgressView().tint(.white) }
-                                                else { Text("ENTRAR").font(.system(size: 15, weight: .bold)).tracking(2) }
-                                                Spacer()
-                                                Image(systemName: "arrow.right").font(.system(size: 17, weight: .semibold))
-                                            }.padding(.horizontal, 18).frame(height: 52).foregroundColor(.white)
-                                                .background(LinearGradient(colors: [Color(red: 1, green: 0.22, blue: 0.27), Color(red: 0.63, green: 0.015, blue: 0.035)], startPoint: .leading, endPoint: .trailing))
-                                                .clipShape(RoundedRectangle(cornerRadius: 15))
-                                                .shadow(color: .red.opacity(0.25), radius: 12)
-                                        }.disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                        if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.red).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
-                                    }.padding(20)
-                                        .background(Color.black.opacity(0.35))
-                                        .clipShape(RoundedRectangle(cornerRadius: 22))
-                                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.red.opacity(0.25), lineWidth: 1))
-                                }.frame(maxWidth: 420)
-                                Spacer(minLength: 32)
-                                Text("© Teus ios").font(.system(size: 12, weight: .medium)).foregroundColor(Color(red: 1, green: 0.28, blue: 0.3))
-                                    .padding(.bottom, 20)
-                            }.padding(.horizontal, 26).frame(maxWidth: .infinity)
-                                .frame(minHeight: geometry.size.height)
-                        }.scrollIndicators(.hidden)
+                VStack(spacing: 16) {
+                    HStack {
+                        Text("Teus7x").font(.system(size: 20, weight: .semibold))
+                        Spacer()
+                        Image(systemName: "lock.shield")
+                    }.padding(.horizontal, 22).padding(.top, 16)
+                    Spacer()
+                    Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 38, weight: .light))
+                    Text("Como posso ajudar?").font(.system(size: 27, weight: .semibold))
+                    Text("Insira sua Key Teus7x para acessar.")
+                        .font(.subheadline).foregroundColor(.secondary)
+                    Spacer()
+                    if !message.isEmpty {
+                        Text(message).font(.footnote).foregroundColor(.red)
                     }
-                }.preferredColorScheme(.dark)
+                    HStack(spacing: 12) {
+                        TextField("Digite sua Key", text: $login)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
+                            .disabled(busy).onSubmit { submit() }
+                        Button(action: submit) {
+                            if busy { ProgressView().tint(.black) }
+                            else { Image(systemName: "arrow.up").font(.system(size: 18, weight: .semibold)).foregroundColor(.black) }
+                        }.frame(width: 38, height: 38)
+                            .background(Color.white).clipShape(Circle())
+                            .disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }.padding(12).background(Color(white: 0.15))
+                        .clipShape(RoundedRectangle(cornerRadius: 28))
+                        .padding(.horizontal, 16).padding(.bottom, 12)
+                }.foregroundColor(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.black.ignoresSafeArea())
+                    .preferredColorScheme(.dark)
             }
         }
         .task {
