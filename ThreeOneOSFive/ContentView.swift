@@ -298,8 +298,6 @@ private struct RoyalDashboardView: View {
     @State private var bundledImportPrepared = false
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
-    @State private var successBanner: String? = nil
-    @State private var successBannerID = UUID()
     @State private var showSupport = false
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
@@ -323,13 +321,6 @@ private struct RoyalDashboardView: View {
                 .padding(.top, 20)
             }
 
-        }
-        .overlay(alignment: .top) {
-            if let message = successBanner {
-                RoyalNotificationBanner(message: message)
-                    .padding(.top, 8)
-                    .allowsHitTesting(false)
-            }
         }
         .preferredColorScheme(.dark)
         .onAppear { prepareBundledImports() }
@@ -357,7 +348,7 @@ private struct RoyalDashboardView: View {
             }
             activateListedFile(ListedFile(id: "project-\(imported.id)", name: imported.project?.name ?? "Patch"))
         }
-        .alert("Ativação do arquivo", isPresented: $showActivationMessage) {
+        .alert(activationMessage == "HS ATIVADO COM SUCESSO" || activationMessage == "HS DESATIVADO COM SUCESSO" ? "FEITO" : "Ativação do arquivo", isPresented: $showActivationMessage) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(activationMessage ?? "Não foi possível concluir a operação.")
@@ -369,14 +360,6 @@ private struct RoyalDashboardView: View {
         }
     }
 
-    private func presentSuccessBanner(_ message: String) {
-        let id = UUID()
-        successBannerID = id
-        successBanner = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            if successBannerID == id { successBanner = nil }
-        }
-    }
 
     private var iphoneModelName: String {
         var systemInfo = utsname()
@@ -613,7 +596,8 @@ private struct RoyalDashboardView: View {
                     selectedAssetPath = nil
                     activationBusy = false
                     patchStore.reload()
-                    presentSuccessBanner("HS DESATIVADO COM SUCESSO")
+                    activationMessage = "HS DESATIVADO COM SUCESSO"
+                    showActivationMessage = true
                 }
             } catch {
                 await MainActor.run {
@@ -677,7 +661,8 @@ private struct RoyalDashboardView: View {
                     selectedAssetPath = file.id
                     activationBusy = false
                     patchStore.reload()
-                    presentSuccessBanner("HS ATIVADO COM SUCESSO")
+                    activationMessage = "HS ATIVADO COM SUCESSO"
+                    showActivationMessage = true
                 }
             } catch {
                 await MainActor.run {
@@ -733,25 +718,5 @@ private struct RoyalDashboardView: View {
 private enum SharedLEDClock {
     static func phase(at date: Date) -> Double {
         date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
-    }
-}
-
-
-
-// Reusable presentation-only notification.
-private struct RoyalNotificationBanner: View {
-    let message: String
-
-    var body: some View {
-        VStack(spacing: 5) {
-            Text("FEITO").font(.system(size: 16, weight: .bold))
-            Text(message).font(.system(size: 12, weight: .semibold))
-        }
-        .foregroundStyle(Color.white)
-        .multilineTextAlignment(.center)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 20)
-        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
     }
 }
