@@ -1,0 +1,15 @@
+name: Cine
+options:
+  deploymentTarget:
+    iOS: '16.0'
+targets:
+  Cine:
+    type: application
+    platform: iOS
+    sources: [app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cine.catalogo
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Cine
+        SWIFT_VERSION: '5.0'
