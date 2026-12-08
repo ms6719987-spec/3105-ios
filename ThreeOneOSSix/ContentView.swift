@@ -15,15 +15,45 @@ struct ContentView: View {
     @EnvironmentObject private var appState: AppState
 
     init() {
-        _tabNavigation = State(initialValue: AppTabNavigationState(selectedTab: AppSection.installed.rawValue))
+#if targetEnvironment(simulator)
+        let arguments = ProcessInfo.processInfo.arguments
+        let initialTab: Int
+        if arguments.contains("--simulate-new-tab")
+            || arguments.contains("--simulate-sources-tab")
+            || arguments.contains("--simulate-installed-tab")
+            || arguments.contains("--simulate-patch-tab")
+            || arguments.contains("--simulate-features-tab") {
+            initialTab = 0
+        } else if arguments.contains("--simulate-files-tab") {
+            initialTab = 4
+        } else if arguments.contains("--simulate-search-tab") {
+            initialTab = 5
+        } else if arguments.contains("--simulate-cleaner-tab") {
+            initialTab = 6
+        } else if arguments.contains("--simulate-wallpaper-tab") {
+            initialTab = 7
+        } else {
+            initialTab = 0
+        }
+        _tabNavigation = State(initialValue: AppTabNavigationState(selectedTab: initialTab))
+        _showSettings = State(
+            initialValue: arguments.contains("--simulate-settings")
+        )
+#else
+        _tabNavigation = State(initialValue: AppTabNavigationState())
+#endif
     }
 
     var body: some View {
-        PatchProjectsView(
-            onOpenSettings: openSettings,
-            onOpenLogs: openLogs
-        )
+        Group {
+            if horizontalSizeClass == .regular {
+                regularLayout
+            } else {
+                compactLayout
+            }
+        }
         .tint(AppTheme.accent)
+        .preferredColorScheme(.dark)
         .imageScale(.small)
         .onChange(of: patchDraftCoordinator.request?.id) { requestID in
             if requestID != nil { tabNavigation.select(AppSection.installed.rawValue) }
@@ -32,7 +62,7 @@ struct ContentView: View {
             if requestID != nil { tabNavigation.select(AppSection.installed.rawValue) }
         }
         .onAppear {
-            tabNavigation.select(AppSection.installed.rawValue)
+            tabNavigation.reconcileSelection(with: featureVisibility)
 #if !targetEnvironment(simulator)
             if SandboxAccess.needsWorseQuery, SandboxAccess.appGroup == nil {
                 showAppGroupAlert = true
@@ -59,73 +89,17 @@ struct ContentView: View {
                     .environment(\.appLanguage, language)
             }
         }
-        .overlay(alignment: .top) {
-            // Kernel devices need a ran-once-per-launch unlock. The banner is
-            // top-aligned so it reads before any list content, and only shows
-            // while the chain has not succeeded — a settled failure stays
-            // visible through the Unlock screen rather than nagging here.
-            if appState.needsUnlock {
-                NavigationLink {
-                    UnlockView()
-                } label: {
-                    UnlockBanner()
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 12)
-                .padding(.top, 6)
-            }
-        }
         .patchStorePresentation(patchStore)
         .repositoryStorePresentation(repositoryStore, patchStore: patchStore)
     }
 
+    // Single-screen interface: all navigation tabs are removed.
     private var compactLayout: some View {
-        TabView(selection: tabSelection) {
-            ForEach(featureVisibility.visibleSections) { section in
-                sectionContent(section)
-                    .tabItem {
-                        CompactTabLabel(
-                            title: language.text(section.titleKey),
-                            systemImage: section.systemImage
-                        )
-                    }
-                    .tag(section.rawValue)
-            }
-        }
+        RoyalDashboardView()
     }
 
     private var regularLayout: some View {
-        NavigationSplitView {
-            List {
-                ForEach(featureVisibility.visibleSections) { section in
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            tabNavigation.select(section.rawValue)
-                        }
-                    } label: {
-                        Label(language.text(section.titleKey), systemImage: section.systemImage)
-                            .fontWeight(section.rawValue == tabNavigation.selectedTab ? .semibold : .regular)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(
-                        section.rawValue == tabNavigation.selectedTab
-                            ? AppTheme.accent.opacity(0.14)
-                            : Color.clear
-                    )
-                    .accessibilityAddTraits(
-                        section.rawValue == tabNavigation.selectedTab ? .isSelected : []
-                    )
-                }
-            }
-            .navigationTitle("3106")
-            .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 300)
-        } detail: {
-            sectionContent(selectedVisibleSection)
-                .id(selectedVisibleSection.rawValue)
-        }
-        .navigationSplitViewStyle(.balanced)
+        RoyalDashboardView()
     }
 
     @ViewBuilder

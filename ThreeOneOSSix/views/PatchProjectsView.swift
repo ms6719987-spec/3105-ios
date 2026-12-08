@@ -27,8 +27,7 @@ struct PatchProjectsView: View {
     @State private var showWallpaperImporter = false
     @State private var showCleaner = false
     @State private var searchText = ""
-    @State private var visualCategory = "FF NORMAL"
-    private let visualCategories = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("APOSTADO", "bolt.fill"), ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")]
+    @State private var ffFilter: FFPackageFilter = .all
     @State private var wallpaperPackages: [WallpaperStagedPackage] = []
     @State private var wallpaperImportFeedback: WallpaperImportFeedback?
     @State private var wallpaperPendingDeletion: WallpaperStagedPackage?
@@ -38,23 +37,25 @@ struct PatchProjectsView: View {
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
 
+    private enum FFPackageFilter: String, CaseIterable {
+        case all = "TODOS"
+        case normal = "FF NORMAL"
+        case max = "FF MAX"
+    }
+
+    private func isFFMax(_ item: PatchLibraryItem) -> Bool {
+        let name = (item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent).uppercased()
+        return name.contains("FFMAX") || name.contains("FF MAX")
+    }
+
     private var filteredItems: [PatchLibraryItem] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let categoryItems = store.items.filter { item in
-            let name = (item.packageURL.deletingPathExtension().lastPathComponent + " " + (item.project?.name ?? "")).lowercased()
-            let category: String
-            if name.contains("textura") || name.contains("skin") || name.contains("pers ") {
-                category = "TEXTURA"
-            } else if name.contains("holograma") || name.contains("holo") {
-                category = "HOLOGRAMA"
-            } else if name.contains("apostado") {
-                category = "APOSTADO"
-            } else if name.contains("ffmax") || name.contains("ff max") || name.contains("ff_max") {
-                category = "FF MAX"
-            } else {
-                category = "FF NORMAL"
+            switch ffFilter {
+            case .all: return true
+            case .normal: return !isFFMax(item)
+            case .max: return isFFMax(item)
             }
-            return category == visualCategory
         }
         guard !query.isEmpty else { return categoryItems }
         return categoryItems.filter { item in
@@ -81,7 +82,6 @@ struct PatchProjectsView: View {
     }
 
     private var filteredWallpaperPackages: [WallpaperStagedPackage] {
-        guard visualCategory == "TEXTURA" else { return [] }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return wallpaperPackages }
         return wallpaperPackages.filter {
@@ -110,40 +110,23 @@ struct PatchProjectsView: View {
 #endif
     }
 
-    private var visualCategoryBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(visualCategories.indices, id: \.self) { index in
-                    let item = visualCategories[index]
-                    Button { visualCategory = item.0 } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: item.1)
-                            Text(item.0)
-                        }
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(visualCategory == item.0 ? Color.white : Color.gray)
-                        .padding(.horizontal, 14)
-                        .frame(height: 46)
-                        .background(visualCategory == item.0 ? Color.red : Color(white: 0.06), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 18)
-        }
-        .padding(.vertical, 12)
-    }
-
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                visualCategoryBar
                 AppSearchField(
                     text: $searchText,
                     prompt: language.text("installed.search"),
                     clearLabel: language.text("common.clear")
                 )
-                Divider()
+                Divider().overlay(AppTheme.cardOutline)
+                Picker("Filtro Free Fire", selection: $ffFilter) {
+                    ForEach(FFPackageFilter.allCases, id: \.self) { filter in
+                        Text(filter.rawValue).tag(filter)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
                 List {
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
@@ -201,12 +184,15 @@ struct PatchProjectsView: View {
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
-                .background(Color.black)
+                .background(AppTheme.pageBackground)
+                .environment(\.defaultMinListRowHeight, 70)
             }
-            .background(Color.black.ignoresSafeArea())
+            .background(AppTheme.pageBackground.ignoresSafeArea())
+            .tint(AppTheme.accent)
             .preferredColorScheme(.dark)
-            .navigationTitle(language.text("tab.installed"))
-            .navigationBarTitleDisplayMode(.inline)
+            // Hide the legacy Installed title and its plus/settings toolbar.
+            // The dashboard remains the app's entry screen.
+            .toolbar(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
@@ -475,6 +461,8 @@ struct PatchProjectsView: View {
         if item.isLocked {
             Button { store.requestUnlock(for: item) } label: {
                 PatchProjectRow(item: item, language: language)
+                    .padding(.vertical, 7)
+                    .listRowBackground(AppTheme.consoleBackground)
             }
             .buttonStyle(.plain)
         } else {
@@ -482,6 +470,8 @@ struct PatchProjectsView: View {
                 PatchProjectDetailView(store: store, projectID: item.id)
             } label: {
                 PatchProjectRow(item: item, language: language)
+                    .padding(.vertical, 7)
+                    .listRowBackground(AppTheme.consoleBackground)
             }
         }
     }
