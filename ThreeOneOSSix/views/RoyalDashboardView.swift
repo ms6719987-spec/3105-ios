@@ -138,8 +138,11 @@ struct RoyalDashboardView: View {
             statusRow("checkmark.seal.fill", "Suporte", "SUPORTADO", .green)
             statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
             TimelineView(.periodic(from: Date(), by: 1)) { context in
-                let remaining = licenseExpiry.map { max(0, Int(ceil($0.timeIntervalSince(context.date) / 86400))) }
-                let value = remaining.map { $0 == 0 ? "Expirada" : ($0 == 1 ? "1 dia restante" : "\($0) dias restantes") } ?? "Indisponível"
+                let remaining = licenseExpiry.map { max(0, Int(ceil($0.timeIntervalSince(context.date)))) }
+                let value = remaining.map { seconds in
+                    if seconds == 0 { return "Expirada" }
+                    return String(format: "%dd %02dh %02dm %02ds", seconds / 86400, (seconds / 3600) % 24, (seconds / 60) % 60, seconds % 60)
+                } ?? "Indisponível"
                 statusRow("calendar.badge.clock", "Validade", value, (remaining ?? 0) > 0 ? .green : red)
             }
         }
