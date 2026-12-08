@@ -12,7 +12,7 @@ struct RoyalDashboardView: View {
     private let panel = Color.clear
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let background = Color.black
-    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")]
+    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("TEXTURA", "gearshape.fill")]
 
     private func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
 
@@ -160,7 +160,7 @@ struct RoyalDashboardView: View {
                 }
             }
             }
-            if selectedCategory == "HOLOGRAMA" || selectedCategory == "TEXTURA" {
+            if selectedCategory == "TEXTURA" {
                 Text("Nenhum patch nesta categoria.").font(font(12))
                     .foregroundStyle(.gray).frame(maxWidth: .infinity).padding(.vertical, 20)
             } else if listedFiles.isEmpty {
