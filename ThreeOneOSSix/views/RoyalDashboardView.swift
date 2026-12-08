@@ -3,6 +3,7 @@ import UIKit
 
 struct RoyalDashboardView: View {
     @EnvironmentObject private var store: PatchProjectStore
+    @Environment(\.licenseExpiry) private var licenseExpiry
     @State private var selectedCategory = "FF NORMAL"
     @State private var workingIDs = Set<UUID>()
     @State private var actionError: String?
@@ -53,7 +54,7 @@ struct RoyalDashboardView: View {
             let normal = paths.contains { $0.split(separator: "/").contains("assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D") }
             let max = paths.contains { $0.split(separator: "/").contains("assetindexer.YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D") }
             let category = textureName(item) != nil ? "TEXTURA" : normal == max ? "" : max ? "FF MAX" : "FF NORMAL"
-            let key = displayName(item).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            let key = (textureName(item) ?? displayName(item)).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
                 .replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
             return category == selectedCategory && seen.insert(key).inserted
         }.sorted { displayName($0).localizedStandardCompare(displayName($1)) == .orderedAscending }
@@ -136,6 +137,11 @@ struct RoyalDashboardView: View {
             statusRow("iphone.gen3", "Modelo", deviceModelName, red)
             statusRow("checkmark.seal.fill", "Suporte", "SUPORTADO", .green)
             statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
+            TimelineView(.periodic(from: Date(), by: 1)) { context in
+                let remaining = licenseExpiry.map { max(0, Int(ceil($0.timeIntervalSince(context.date) / 86400))) }
+                let value = remaining.map { $0 == 0 ? "Expirada" : ($0 == 1 ? "1 dia restante" : "\($0) dias restantes") } ?? "Indisponível"
+                statusRow("calendar.badge.clock", "Validade", value, (remaining ?? 0) > 0 ? .green : red)
+            }
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
@@ -153,7 +159,7 @@ struct RoyalDashboardView: View {
             Text(label).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Color(white: 0.72))
             Spacer(minLength: 4)
             Text(value).font(.system(size: 15, weight: .bold, design: .rounded))
-                .foregroundStyle(label == "Suporte" ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle((label == "Suporte" || label == "Validade") ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
