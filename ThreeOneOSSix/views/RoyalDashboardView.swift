@@ -6,12 +6,13 @@ struct RoyalDashboardView: View {
     @State private var selectedCategory = "FF NORMAL"
     @State private var workingIDs = Set<UUID>()
     @State private var actionError: String?
+    @State private var actionSuccess: String?
 
-    private let red = Color(red: 1, green: 0.23, blue: 0.27)
-    private let panel = Color(red: 0.065, green: 0.005, blue: 0.012)
-    private let outline = Color(red: 0.33, green: 0.075, blue: 0.095)
-    private let background = Color(red: 0.035, green: 0, blue: 0.007)
-    private let categories: [(String, String)] = [("FF NORMAL", "flame.fill"), ("FF MAX", "flame"), ("AP", "shield.lefthalf.filled")]
+    private let red = Color(red: 1, green: 0, blue: 0)
+    private let panel = Color.clear
+    private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
+    private let background = Color.black
+    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")]
 
     private func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
 
@@ -49,7 +50,6 @@ struct RoyalDashboardView: View {
                     VStack(spacing: 22) {
                         statusPanel
                         categoryPanel
-                        launchPanel
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 20)
@@ -58,13 +58,13 @@ struct RoyalDashboardView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .patchStorePresentation(store)
-            .alert("Arquivo", isPresented: Binding(
-                get: { actionError != nil },
-                set: { if !$0 { actionError = nil } }
+            .alert(actionSuccess != nil ? "FEITO" : "Arquivo", isPresented: Binding(
+                get: { actionError != nil || actionSuccess != nil },
+                set: { if !$0 { actionError = nil; actionSuccess = nil } }
             )) {
-                Button("OK", role: .cancel) { actionError = nil }
+                Button("OK", role: .cancel) { actionError = nil; actionSuccess = nil }
             } message: {
-                Text(actionError ?? "")
+                Text(actionSuccess ?? actionError ?? "")
             }
         }
         .preferredColorScheme(.dark)
@@ -127,81 +127,99 @@ struct RoyalDashboardView: View {
 
     private func statusRow(_ symbol: String, _ label: String, _ value: String, _ tint: Color) -> some View {
         HStack(spacing: 15) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .bold))
-                .foregroundStyle(tint).frame(width: 53, height: 53)
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: 53, height: 53)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
-                .overlay(RoundedRectangle(cornerRadius: 15).stroke(tint.opacity(0.35)))
-            Text(label).foregroundStyle(.gray)
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline))
+            Text(label).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Color(white: 0.72))
             Spacer(minLength: 4)
-            Text(value).font(font(15)).foregroundStyle(value == "SUPORTADO" ? Color.green : Color.white)
-                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.system(size: 15, weight: .bold, design: .rounded))
+                .foregroundStyle(label == "Suporte" ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
     private var categoryPanel: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            heading("bolt.fill", "CATEGORIAS ONLINE")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+        VStack(alignment: .leading, spacing: 18) {
+            ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
-                    let selected = selectedCategory == item.0
                     Button { selectedCategory = item.0 } label: {
-                        VStack(spacing: 7) {
-                            Image(systemName: item.1).font(.system(size: 19, weight: .bold))
-                            Text(item.0).font(font(10)).tracking(0.5)
-                                .lineLimit(1).minimumScaleFactor(0.65)
+                        HStack(spacing: 8) {
+                            Image(systemName: item.1).font(.system(size: 13, weight: .bold))
+                            Text(item.0).font(.system(size: 12, weight: .bold))
+                                .lineLimit(1).minimumScaleFactor(0.75)
                         }
-                        .foregroundStyle(selected ? .white : .gray)
-                        .frame(maxWidth: .infinity).frame(height: 70)
-                        .background(selected ? red : .black, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18)
-                            .stroke(selected ? Color.white.opacity(0.5) : outline, lineWidth: 1.3))
+                        .foregroundStyle(selectedCategory == item.0 ? Color.white : Color.gray)
+                        .padding(.horizontal, 6)
+                        .frame(height: 46)
+                        .padding(.horizontal, item.0 == "APOSTADO" ? 8 : 10)
+                        .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
-            if selectedCategory == "AP" {
-                Text("Nenhum arquivo AP disponível.").font(font(12))
+            }
+            if selectedCategory == "HOLOGRAMA" || selectedCategory == "TEXTURA" {
+                Text("Nenhum patch nesta categoria.").font(font(12))
                     .foregroundStyle(.gray).frame(maxWidth: .infinity).padding(.vertical, 20)
             } else if listedFiles.isEmpty {
                 Text("Nenhum arquivo .3106 disponível para \(selectedCategory).")
                     .font(font(12)).foregroundStyle(.gray)
                     .frame(maxWidth: .infinity).padding(.vertical, 20)
             } else {
-                VStack(spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     ForEach(listedFiles) { item in
                         Button { toggleFile(item) } label: {
-                            HStack(spacing: 9) {
-                                Image(systemName: "flame.fill")
-                                    .font(.system(size: 17, weight: .bold)).foregroundStyle(red)
-                                    .frame(width: 50, height: 50)
-                                    .background(Color(red: 0.13, green: 0.015, blue: 0.025),
+                            HStack(spacing: 14) {
+                                Image("HSCardIcon")
+                                    .resizable().scaledToFit().padding(2)
+                                    .frame(width: 47, height: 47)
+                                    .background(Color.black,
                                                 in: RoundedRectangle(cornerRadius: 11))
                                     .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(displayName(item)).font(font(15)).foregroundStyle(.white)
+                                    Text(displayName(item)).font(.system(size: 14, weight: .black, design: .rounded)).tracking(0.3).foregroundStyle(.white)
                                         .lineLimit(3).multilineTextAlignment(.leading)
-                                    Text(selectedCategory).font(font(11)).tracking(1).foregroundStyle(red)
+                                    Text(selectedCategory).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(red)
                                 }
                                 Spacer(minLength: 4)
                                 if workingIDs.contains(item.id) {
                                     ProgressView().tint(red)
                                 } else {
                                     Image(systemName: isFileActive(item) ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 22))
+                                        .font(.system(size: 27, weight: .medium))
                                         .foregroundStyle(isFileActive(item) ? red : .gray.opacity(0.6))
                                 }
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(minHeight: 70)
-                            .background(.black, in: RoundedRectangle(cornerRadius: 24))
-                            .overlay(RoundedRectangle(cornerRadius: 24).stroke(outline.opacity(0.75)))
+                            .frame(height: 82)
+                            .background(.black, in: RoundedRectangle(cornerRadius: 20))
+                                .overlay {
+                                    TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
+                                        let angle = Angle.degrees(SharedLEDClock.phase(at: timeline.date) * 360)
+                                        let led = AngularGradient(
+                                            gradient: Gradient(stops: [
+                                                .init(color: outline, location: 0),
+                                                .init(color: outline, location: 0.79),
+                                                .init(color: red.opacity(0.65), location: 0.88),
+                                                .init(color: red.opacity(0.85), location: 0.92),
+                                                .init(color: outline, location: 1)
+                                            ]), center: .center, angle: angle)
+                                        RoundedRectangle(cornerRadius: 20)
+                                            .strokeBorder(led, lineWidth: 1.2)
+                                            .shadow(color: .red.opacity(0.15), radius: 1.5)
+                                    }
+                                    .allowsHitTesting(false)
+                                }
                         }.buttonStyle(.plain)
                         .disabled(workingIDs.contains(item.id))
                     }
                 }
             }
         }
-        .padding(16)
+        .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
     }
@@ -234,6 +252,7 @@ struct RoyalDashboardView: View {
                 await MainActor.run {
                     workingIDs.remove(item.id)
                     store.reload()
+                    actionSuccess = activeReceipt == nil ? "ARQUIVO ATIVADO COM SUCESSO" : "ARQUIVO DESATIVADO COM SUCESSO"
                 }
             } catch {
                 await MainActor.run {
@@ -252,7 +271,7 @@ struct RoyalDashboardView: View {
                 launchButton("FF MAX", scheme: "freefiremax://")
             }
         }
-        .padding(16)
+        .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).stroke(outline, lineWidth: 1.2))
     }
@@ -268,5 +287,11 @@ struct RoyalDashboardView: View {
                 .background(red.opacity(0.07), in: RoundedRectangle(cornerRadius: 17))
                 .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline, lineWidth: 1.3))
         }.buttonStyle(.plain)
+    }
+}
+
+private enum SharedLEDClock {
+    static func phase(at date: Date) -> Double {
+        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
     }
 }
