@@ -18,7 +18,6 @@ private enum WallpaperPackagePickerPolicy {
 }
 
 struct PatchProjectsView: View {
-    @Environment(\.licenseExpiry) private var licenseExpiry
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
@@ -28,6 +27,8 @@ struct PatchProjectsView: View {
     @State private var showWallpaperImporter = false
     @State private var showCleaner = false
     @State private var searchText = ""
+    @State private var visualCategory = "FF NORMAL"
+    private let visualCategories = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("APOSTADO", "bolt.fill"), ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")]
     @State private var wallpaperPackages: [WallpaperStagedPackage] = []
     @State private var wallpaperImportFeedback: WallpaperImportFeedback?
     @State private var wallpaperPendingDeletion: WallpaperStagedPackage?
@@ -39,8 +40,24 @@ struct PatchProjectsView: View {
 
     private var filteredItems: [PatchLibraryItem] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return store.items }
-        return store.items.filter { item in
+        let categoryItems = store.items.filter { item in
+            let name = (item.packageURL.deletingPathExtension().lastPathComponent + " " + (item.project?.name ?? "")).lowercased()
+            let category: String
+            if name.contains("textura") || name.contains("skin") || name.contains("pers ") {
+                category = "TEXTURA"
+            } else if name.contains("holograma") || name.contains("holo") {
+                category = "HOLOGRAMA"
+            } else if name.contains("apostado") {
+                category = "APOSTADO"
+            } else if name.contains("ffmax") || name.contains("ff max") || name.contains("ff_max") {
+                category = "FF MAX"
+            } else {
+                category = "FF NORMAL"
+            }
+            return category == visualCategory
+        }
+        guard !query.isEmpty else { return categoryItems }
+        return categoryItems.filter { item in
             if item.packageURL.lastPathComponent.localizedCaseInsensitiveContains(query) {
                 return true
             }
@@ -64,6 +81,7 @@ struct PatchProjectsView: View {
     }
 
     private var filteredWallpaperPackages: [WallpaperStagedPackage] {
+        guard visualCategory == "TEXTURA" else { return [] }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return wallpaperPackages }
         return wallpaperPackages.filter {
@@ -92,27 +110,40 @@ struct PatchProjectsView: View {
 #endif
     }
 
+    private var visualCategoryBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(visualCategories.indices, id: \.self) { index in
+                    let item = visualCategories[index]
+                    Button { visualCategory = item.0 } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: item.1)
+                            Text(item.0)
+                        }
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(visualCategory == item.0 ? Color.white : Color.gray)
+                        .padding(.horizontal, 14)
+                        .frame(height: 46)
+                        .background(visualCategory == item.0 ? Color.red : Color(white: 0.06), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 18)
+        }
+        .padding(.vertical, 12)
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("STATUS DO DISPOSITIVO").font(.system(size: 17, weight: .bold, design: .rounded)).tracking(2)
-                    Label(UIDevice.current.model, systemImage: "iphone.gen3")
-                    Label("iOS \(UIDevice.current.systemVersion)", systemImage: "lock.shield.fill")
-                    if let expiry = licenseExpiry {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            let seconds = max(0, Int(expiry.timeIntervalSince(context.date)))
-                            Label(String(format: "Licença: %dd %02dh %02dm %02ds", seconds / 86400, seconds / 3600 % 24, seconds / 60 % 60, seconds % 60), systemImage: "key.fill")
-                                .foregroundStyle(seconds <= 259200 ? Color.red : Color.green)
-                        }
-                    }
-                }
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
-                .background(Color.black, in: RoundedRectangle(cornerRadius: 24))
-                .overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.red.opacity(0.5)))
-                .padding(16)
+                visualCategoryBar
+                AppSearchField(
+                    text: $searchText,
+                    prompt: language.text("installed.search"),
+                    clearLabel: language.text("common.clear")
+                )
+                Divider()
                 List {
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
@@ -169,7 +200,11 @@ struct PatchProjectsView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Color.black)
             }
+            .background(Color.black.ignoresSafeArea())
+            .preferredColorScheme(.dark)
             .navigationTitle(language.text("tab.installed"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
