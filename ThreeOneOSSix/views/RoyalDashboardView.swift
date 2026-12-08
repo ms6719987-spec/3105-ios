@@ -18,11 +18,13 @@ struct RoyalDashboardView: View {
 
     private func displayName(_ item: PatchLibraryItem) -> String {
         let original = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
-        return original
+        let cleaned = original
             .replacingOccurrences(of: "PESCOC╠ºO", with: "PESCOÇO")
             .replacingOccurrences(of: "PESCOÇO", with: "PESCOÇO")
             .replacingOccurrences(of: #"(?i)[ _/-]*(FFTH|FFMAX)$"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleaned.uppercased().hasPrefix("HS ") else { return cleaned }
+        return cleaned.replacingOccurrences(of: #"\s*[+-]\s*"#, with: "/", options: .regularExpression)
     }
 
     private func textureName(_ item: PatchLibraryItem) -> String? {

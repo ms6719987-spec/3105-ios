@@ -80,7 +80,7 @@ struct LicenseGate<Content: View>: View {
                                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.red.opacity(0.25), lineWidth: 1))
                                 }.frame(maxWidth: 420)
                                 Spacer(minLength: 32)
-                                Text("© Teus ios").font(.system(size: 12, weight: .medium)).foregroundColor(Color(red: 1, green: 0.28, blue: 0.3))
+                                Text("© Teus7x").font(.system(size: 12, weight: .medium)).foregroundColor(Color(red: 1, green: 0.28, blue: 0.3))
                                     .padding(.bottom, 20)
                             }.padding(.horizontal, 26).frame(maxWidth: .infinity)
                                 .frame(minHeight: geometry.size.height)
