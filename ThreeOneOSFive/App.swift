@@ -208,7 +208,7 @@ private struct LicenseGate<Content: View>: View {
                 GeometryReader { geometry in
                     ZStack {
                         Color.black.ignoresSafeArea()
-                        LinearGradient(colors: [Color(red: 0.045, green: 0.025, blue: 0.03), Color(red: 0.14, green: 0.035, blue: 0.025), .black], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+                        LinearGradient(colors: [Color(red: 0.035, green: 0.015, blue: 0.065), Color(red: 0.12, green: 0.025, blue: 0.23), .black], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
                         ScrollView {
                             VStack(spacing: 0) {
                                 Spacer(minLength: 24)
@@ -216,16 +216,16 @@ private struct LicenseGate<Content: View>: View {
                                     Image(systemName: "crown.fill")
                                         .font(.system(size: 44, weight: .bold))
                                         .foregroundColor(.white)
-                                        .shadow(color: .red.opacity(0.65), radius: 16)
+                                        .shadow(color: .purple.opacity(0.65), radius: 16)
                                     Text("EXTERNAL")
                                         .font(.system(size: 32, weight: .black, design: .rounded))
-                                        .tracking(4).foregroundColor(Color(red: 1, green: 0.15, blue: 0.2))
+                                        .tracking(4).foregroundColor(Color(red: 0.73, green: 0.32, blue: 1))
                                     Text("ENTRAR NA SUA CONTA")
                                         .font(.system(size: 12, weight: .semibold))
                                         .tracking(2.5).foregroundColor(.white.opacity(0.7))
                                     VStack(spacing: 14) {
                                         HStack(spacing: 14) {
-                                            Image(systemName: "lock.fill").foregroundColor(Color(red: 1, green: 0.25, blue: 0.28))
+                                            Image(systemName: "lock.fill").foregroundColor(Color(red: 0.73, green: 0.35, blue: 1))
                                             TextField("Key", text: $login)
                                                 .textInputAutocapitalization(.never).autocorrectionDisabled(true)
                                                 .foregroundColor(.white).disabled(busy).onSubmit { submit() }
@@ -240,18 +240,18 @@ private struct LicenseGate<Content: View>: View {
                                                 Spacer()
                                                 Image(systemName: "arrow.right").font(.system(size: 17, weight: .semibold))
                                             }.padding(.horizontal, 18).frame(height: 52).foregroundColor(.white)
-                                                .background(LinearGradient(colors: [Color(red: 1, green: 0.22, blue: 0.27), Color(red: 0.63, green: 0.015, blue: 0.035)], startPoint: .leading, endPoint: .trailing))
+                                                .background(LinearGradient(colors: [Color(red: 0.65, green: 0.12, blue: 1), Color(red: 0.36, green: 0.025, blue: 0.68)], startPoint: .leading, endPoint: .trailing))
                                                 .clipShape(RoundedRectangle(cornerRadius: 15))
-                                                .shadow(color: .red.opacity(0.25), radius: 12)
+                                                .shadow(color: .purple.opacity(0.25), radius: 12)
                                         }.disabled(busy || login.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                                         if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.red).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
                                     }.padding(20)
                                         .background(Color.black.opacity(0.35))
                                         .clipShape(RoundedRectangle(cornerRadius: 22))
-                                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.red.opacity(0.25), lineWidth: 1))
+                                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.purple.opacity(0.25), lineWidth: 1))
                                 }.frame(maxWidth: 420)
                                 Spacer(minLength: 32)
-                                Text("© Teus ios").font(.system(size: 12, weight: .medium)).foregroundColor(Color(red: 1, green: 0.28, blue: 0.3))
+                                Text("© Teus ios").font(.system(size: 12, weight: .medium)).foregroundColor(Color(red: 0.73, green: 0.35, blue: 1))
                                     .padding(.bottom, 20)
                             }.padding(.horizontal, 26).frame(maxWidth: .infinity)
                                 .frame(minHeight: geometry.size.height)
