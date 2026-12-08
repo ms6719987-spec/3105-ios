@@ -25,17 +25,32 @@ struct RoyalDashboardView: View {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private func textureName(_ item: PatchLibraryItem) -> String? {
+        let names = [item.packageURL.deletingPathExtension().lastPathComponent, item.project?.name ?? ""]
+        for name in names {
+            let key = name.uppercased().filter { $0.isLetter || $0.isNumber }
+            switch key {
+            case "PERSDIMITRI": return "PERS - DIMITRI"
+            case "PERSALOK22": return "PERS - ALOK 22"
+            case "PERSALOK2": return "PERS - ALOK 2"
+            case "PERSSANTINO2", "PERSSANTINO": return "PERS - SANTINO"
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    private func textureImage(_ item: PatchLibraryItem) -> String {
+        ["PERS - DIMITRI": "DimitriSkin", "PERS - ALOK 22": "Alok22Skin", "PERS - ALOK 2": "AlokSkin", "PERS - SANTINO": "SantinoSkin"][textureName(item) ?? ""] ?? "HSCardIcon"
+    }
+
     private var listedFiles: [PatchLibraryItem] {
         var seen = Set<String>()
         return store.items.filter { item in
-            // A categoria original está no nome do arquivo .3105; o nome interno
-            // do projeto pode não conter FFMAX após a importação.
-            let filename = item.packageURL.deletingPathExtension().lastPathComponent.uppercased()
-            let projectName = (item.project?.name ?? "").uppercased()
-            let isMax = filename.contains("FFMAX") || filename.contains("FF MAX")
-                || projectName.contains("FFMAX") || projectName.contains("FF MAX")
-            let isAP = filename.hasPrefix("AP ") || projectName.hasPrefix("AP ")
-            let category = isMax ? "FF MAX" : isAP ? "AP" : "FF NORMAL"
+            let paths = (item.project?.directories.map(\.relativePath) ?? []) + (item.project?.rules.map(\.relativePath) ?? [])
+            let normal = paths.contains { $0.split(separator: "/").contains("assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D") }
+            let max = paths.contains { $0.split(separator: "/").contains("assetindexer.YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D") }
+            let category = textureName(item) != nil ? "TEXTURA" : normal == max ? "" : max ? "FF MAX" : "FF NORMAL"
             let key = displayName(item).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
                 .replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
             return category == selectedCategory && seen.insert(key).inserted
@@ -160,10 +175,7 @@ struct RoyalDashboardView: View {
                 }
             }
             }
-            if selectedCategory == "TEXTURA" {
-                Text("Nenhum patch nesta categoria.").font(font(12))
-                    .foregroundStyle(.gray).frame(maxWidth: .infinity).padding(.vertical, 20)
-            } else if listedFiles.isEmpty {
+            if listedFiles.isEmpty {
                 Text("Nenhum arquivo .3106 disponível para \(selectedCategory).")
                     .font(font(12)).foregroundStyle(.gray)
                     .frame(maxWidth: .infinity).padding(.vertical, 20)
@@ -172,16 +184,16 @@ struct RoyalDashboardView: View {
                     ForEach(listedFiles) { item in
                         Button { toggleFile(item) } label: {
                             HStack(spacing: 14) {
-                                Image("HSCardIcon")
+                                Image(selectedCategory == "TEXTURA" ? textureImage(item) : "HSCardIcon")
                                     .resizable().scaledToFit().padding(2)
-                                    .frame(width: 47, height: 47)
+                                    .frame(width: selectedCategory == "TEXTURA" ? 64 : 47, height: selectedCategory == "TEXTURA" ? 80 : 47)
                                     .background(Color.black,
                                                 in: RoundedRectangle(cornerRadius: 11))
-                                    .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline))
+                                    .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline.opacity(selectedCategory == "TEXTURA" ? 0 : 1)))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(displayName(item)).font(.system(size: 14, weight: .black, design: .rounded)).tracking(0.3).foregroundStyle(.white)
+                                    Text(textureName(item) ?? displayName(item)).font(.system(size: 14, weight: .black, design: .rounded)).tracking(0.3).foregroundStyle(.white)
                                         .lineLimit(3).multilineTextAlignment(.leading)
-                                    Text(selectedCategory).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(red)
+                                    Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(red)
                                 }
                                 Spacer(minLength: 4)
                                 if workingIDs.contains(item.id) {
@@ -194,7 +206,7 @@ struct RoyalDashboardView: View {
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: 82)
+                            .frame(height: selectedCategory == "TEXTURA" ? 100 : 82)
                             .background(.black, in: RoundedRectangle(cornerRadius: 20))
                                 .overlay {
                                     TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in

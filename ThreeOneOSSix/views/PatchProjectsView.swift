@@ -43,9 +43,9 @@ struct PatchProjectsView: View {
         case max = "FF MAX"
     }
 
-    private func isFFMax(_ item: PatchLibraryItem) -> Bool {
-        let name = (item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent).uppercased()
-        return name.contains("FFMAX") || name.contains("FF MAX")
+    private func matchesDirectory(_ item: PatchLibraryItem, _ directory: String) -> Bool {
+        let paths = (item.project?.directories.map(\.relativePath) ?? []) + (item.project?.rules.map(\.relativePath) ?? [])
+        return paths.contains { $0.split(separator: "/").contains(Substring(directory)) }
     }
 
     private var filteredItems: [PatchLibraryItem] {
@@ -53,8 +53,8 @@ struct PatchProjectsView: View {
         let categoryItems = store.items.filter { item in
             switch ffFilter {
             case .all: return true
-            case .normal: return !isFFMax(item)
-            case .max: return isFFMax(item)
+            case .normal: return matchesDirectory(item, "assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D") && !matchesDirectory(item, "assetindexer.YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D")
+            case .max: return matchesDirectory(item, "assetindexer.YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D") && !matchesDirectory(item, "assetindexer.U6Zffc4YIR3DslNj3cXvYGAqz58~3D")
             }
         }
         guard !query.isEmpty else { return categoryItems }
