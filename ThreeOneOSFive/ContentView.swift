@@ -303,7 +303,7 @@ private struct RoyalDashboardView: View {
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"),
-        ("APOSTADO", "bolt.fill"),
+        // ("APOSTADO", "bolt.fill"), // Temporariamente ocultada
         ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")
     ]
 
@@ -347,7 +347,7 @@ private struct RoyalDashboardView: View {
             }
             activateListedFile(ListedFile(id: "project-\(imported.id)", name: imported.project?.name ?? "Patch"))
         }
-        .alert("Ativação do arquivo", isPresented: $showActivationMessage) {
+        .alert(activationMessage == "HS ATIVADO COM SUCESSO" || activationMessage == "HS DESATIVADO COM SUCESSO" ? "FEITO" : "Ativação do arquivo", isPresented: $showActivationMessage) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(activationMessage ?? "Não foi possível concluir a operação.")
@@ -358,6 +358,7 @@ private struct RoyalDashboardView: View {
             Text("As informações de suporte não estão configuradas neste projeto.")
         }
     }
+
 
     private var iphoneModelName: String {
         var systemInfo = utsname()
@@ -407,6 +408,7 @@ private struct RoyalDashboardView: View {
                 statusRow("checkmark.seal.fill", "Suporte", dispositivoSuportado ? "SUPORTADO" : "NÃO SUPORTADO", dispositivoSuportado ? .green : .red)
             }.buttonStyle(.plain)
             statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
+
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
@@ -585,7 +587,7 @@ private struct RoyalDashboardView: View {
                     selectedAssetPath = nil
                     activationBusy = false
                     patchStore.reload()
-                    activationMessage = "Arquivo desativado e alterações restauradas."
+                    activationMessage = "HS DESATIVADO COM SUCESSO"
                     showActivationMessage = true
                 }
             } catch {
@@ -650,7 +652,7 @@ private struct RoyalDashboardView: View {
                     selectedAssetPath = file.id
                     activationBusy = false
                     patchStore.reload()
-                    activationMessage = "Patch aplicado com sucesso."
+                    activationMessage = "HS ATIVADO COM SUCESSO"
                     showActivationMessage = true
                 }
             } catch {
@@ -709,5 +711,3 @@ private enum SharedLEDClock {
         date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
     }
 }
-
-

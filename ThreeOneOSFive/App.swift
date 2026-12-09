@@ -6,7 +6,6 @@ struct ThreeOneOSFiveApp: App {
     @StateObject private var appState = AppState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
-    @StateObject private var patchStore = PatchProjectStore()
     @StateObject private var repositoryStore = PackageRepositoryStore()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var showAttribution = false
@@ -25,30 +24,44 @@ struct ThreeOneOSFiveApp: App {
     var body: some Scene {
         WindowGroup {
             LicenseGateCloudflare {
-                ContentView()
-                    .environmentObject(appState)
-                    .environmentObject(patchDraftCoordinator)
-                    .environmentObject(fileOperationCoordinator)
-                    .environmentObject(patchStore)
-                    .environmentObject(repositoryStore)
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .displayIdentityAttribution(isPresented: $showAttribution, enabled: true)
-                    .sheet(isPresented: $showAttribution) {
-                        DisplayAttributionSheet()
-                    }
-                    .onAppear {
-                        appState.detectSupport()
-                    }
-                    .onChange(of: scenePhase) { phase in
-                        guard phase == .active else { return }
-                        appState.detectSupport()
-                    }
-                    .onOpenURL { url in
-                        patchDraftCoordinator.presentImport(url)
-                    }
+            AuthorizedLibraryView {
+            ContentView()
+                .environmentObject(appState)
+                .environmentObject(patchDraftCoordinator)
+                .environmentObject(fileOperationCoordinator)
+                .environmentObject(repositoryStore)
+                .environment(\.appLanguage, language)
+                .environment(\.locale, language.locale)
+            .displayIdentityAttribution(isPresented: $showAttribution, enabled: true)
+            .sheet(isPresented: $showAttribution) {
+                DisplayAttributionSheet()
+            }
+            .onAppear {
+                appState.detectSupport()
+            }
+            .onChange(of: scenePhase) { phase in
+                guard phase == .active else { return }
+                appState.detectSupport()
+            }
+            .onOpenURL { url in
+                patchDraftCoordinator.presentImport(url)
+            }
+            }
             }
         }
+    }
+}
+
+private struct AuthorizedLibraryView<Content: View>: View {
+    @StateObject private var patchStore = PatchProjectStore()
+    let content: () -> Content
+
+    init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    var body: some View {
+        content().environmentObject(patchStore)
     }
 }
 
