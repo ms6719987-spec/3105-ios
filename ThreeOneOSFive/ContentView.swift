@@ -198,6 +198,7 @@ private extension AppSection {
 
 // Custom dashboard presentation. Existing Installed functionality remains available.
 private struct RoyalDashboardView: View {
+    @Environment(\.licenseExpiry) private var licenseExpiry
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
 
@@ -209,6 +210,7 @@ private struct RoyalDashboardView: View {
         if name.lowercased() == "pers alok2" { return "PERS - ALOK 2" }
         if name.lowercased() == "pers santino-2" { return "PERS - SANTINO" }
         let normalized = name
+            .replacingOccurrences(of: "├ç", with: "Ç")
             .replacingOccurrences(of: "PESCOC╠ºO", with: "PESCOÇO")
             .replacingOccurrences(of: "PESCOÇO", with: "PESCOÇO")
             .precomposedStringWithCanonicalMapping
@@ -408,6 +410,17 @@ private struct RoyalDashboardView: View {
                 statusRow("checkmark.seal.fill", "Suporte", dispositivoSuportado ? "SUPORTADO" : "NÃO SUPORTADO", dispositivoSuportado ? .green : .red)
             }.buttonStyle(.plain)
             statusRow("lock.shield.fill", "Version", "iOS \(UIDevice.current.systemVersion)", .green)
+            if let deadline = licenseExpiry {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let seconds = Int(max(0, deadline.timeIntervalSince(context.date)).rounded(.up))
+                    let days = seconds / 86400
+                    let hours = (seconds % 86400) / 3600
+                    let minutes = (seconds % 3600) / 60
+                    let remainder = seconds % 60
+                    statusRow("clock.fill", "Validade", String(format: "%dd %02dh %02dm %02ds", days, hours, minutes, remainder), red)
+                }
+            }
+
 
         }
         .padding(20)
