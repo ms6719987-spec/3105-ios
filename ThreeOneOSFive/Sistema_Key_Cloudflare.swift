@@ -115,47 +115,36 @@ struct LicenseGateCloudflare<Content: View>: View {
 
     private var loginScreen: some View {
         GeometryReader { geometry in
-            let fullHeight = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
-            let controlWidth = min(geometry.size.width * 0.86, 440)
-            ZStack {
-                Color.black.ignoresSafeArea()
-                GeometryReader { artGeometry in
-                    Image("TeusLoginHero")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: artGeometry.size.width, height: artGeometry.size.height)
-                        .clipped()
-                        .accessibilityHidden(true)
-                }
-                .ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 0) {
-                        loginPanel
+            let controlWidth = min(geometry.size.width * 0.89, 440)
+            ScrollView {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 24)
+                    loginBrand
+                        .padding(.bottom, 28)
+                    loginPanel
+                        .frame(width: controlWidth)
+                    if !message.isEmpty {
+                        Text(message)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(10)
                             .frame(width: controlWidth)
-                            .padding(.top, max(16, fullHeight * 0.627 - geometry.safeAreaInsets.top))
-                        loginFooter
-                            .frame(width: controlWidth * 0.88)
-                            .padding(.top, 26)
-                        if !message.isEmpty {
-                            Text(message)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .multilineTextAlignment(.center)
-                                .padding(10)
-                                .frame(width: controlWidth)
-                                .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 8))
-                                .padding(.top, 8)
-                                .accessibilityLabel(message)
-                        }
+                            .padding(.top, 8)
                     }
-                    .padding(.bottom, 12)
-                    .frame(maxWidth: .infinity)
+                    loginFooter
+                        .frame(width: controlWidth)
+                        .padding(.top, 28)
+                    Spacer(minLength: 24)
                 }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
-                .accessibilityLabel("TEUS7X External")
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: geometry.size.height)
             }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.black.ignoresSafeArea())
         }
+        .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .task {
             while !Task.isCancelled {
@@ -170,19 +159,39 @@ struct LicenseGateCloudflare<Content: View>: View {
         }
     }
 
+    private var loginBrand: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "crown.fill")
+                .font(.system(size: 53, weight: .bold))
+                .foregroundStyle(.white)
+                .shadow(color: accent.opacity(0.45), radius: 16)
+                .accessibilityHidden(true)
+            Text("EXTERNAL")
+                .font(.system(size: 33, weight: .black, design: .rounded))
+                .tracking(5)
+                .foregroundStyle(accent)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            Text("ENTRAR NA SUA CONTA")
+                .font(.system(size: 12, weight: .medium))
+                .tracking(2.7)
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+        }
+        .padding(.horizontal, 20)
+        .accessibilityElement(children: .combine)
+    }
+
     private var loginPanel: some View {
-        VStack(spacing: 20) {
-            HStack(spacing: 14) {
-                Image(systemName: "key.fill")
-                    .font(.system(size: 24, weight: .bold))
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(accent)
                     .accessibilityHidden(true)
-                Rectangle()
-                    .fill(accent.opacity(0.9))
-                    .frame(width: 1, height: 23)
-                    .accessibilityHidden(true)
-                TextField("", text: $key, prompt: Text("INSIRA SUA KEY").foregroundColor(.gray))
-                    .font(.system(size: 15, weight: .bold))
+                TextField("", text: $key, prompt: Text("Key").foregroundColor(.gray))
+                    .font(.system(size: 16, weight: .regular))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled(true)
                     .foregroundColor(.white)
@@ -192,63 +201,68 @@ struct LicenseGateCloudflare<Content: View>: View {
                     .accessibilityLabel("Insira sua key")
                     .onSubmit { submit() }
             }
-            .padding(.horizontal, 15)
-            .frame(height: 53)
-            .background(.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(accent, lineWidth: 1.6))
+            .padding(.horizontal, 18)
+            .frame(height: 49)
+            .background(Color(white: 0.075), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
 
             Button(action: submit) {
                 HStack(spacing: 10) {
+                    Text(busy ? "VALIDANDO" : "ENTRAR")
+                        .font(.system(size: 16, weight: .bold))
+                        .tracking(2.5)
+                    Spacer(minLength: 8)
                     if busy {
                         ProgressView().tint(.white)
-                        Text("VALIDANDO")
                     } else {
-                        Text("ENTRAR")
-                        Image(systemName: "chevron.right.2")
-                            .font(.system(size: 19, weight: .heavy))
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 21, weight: .semibold))
                     }
                 }
-                .font(.system(size: 23, weight: .black).italic())
+                .padding(.horizontal, 20)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 56)
-                .background(buttonRed, in: RoundedRectangle(cornerRadius: 15))
+                .frame(height: 53)
+                .background {
+                    RoundedRectangle(cornerRadius: 15)
+                        .fill(LinearGradient(colors: [Color(red: 1, green: 0.23, blue: 0.32), buttonRed], startPoint: .leading, endPoint: .trailing))
+                }
             }
             .buttonStyle(.plain)
             .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .opacity(busy ? 0.75 : 1)
-            .padding(.horizontal, 5)
         }
+        .padding(18)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 25))
+        .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(accent, lineWidth: 1))
     }
 
     private var loginFooter: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 17) {
             Image(systemName: "person.3.fill")
-                .font(.system(size: 19, weight: .bold))
+                .font(.system(size: 37, weight: .bold))
                 .foregroundStyle(accent)
                 .accessibilityHidden(true)
             Rectangle()
-                .fill(accent)
-                .frame(width: 1, height: 19)
+                .fill(Color.white.opacity(0.7))
+                .frame(width: 1, height: 38)
                 .accessibilityHidden(true)
-            Text("USUÁRIOS ATIVOS:")
-                .font(.system(size: 13, weight: .heavy))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-            Text(activeUsers.map { $0.formatted() } ?? "—")
-                .font(.system(size: 19, weight: .black))
-                .monospacedDigit()
-                .foregroundStyle(accent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("USUÁRIOS ATIVOS")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                Text(activeUsers.map { $0.formatted() } ?? "—")
+                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+            }
         }
-        .padding(.horizontal, 13)
         .frame(maxWidth: .infinity)
-        .frame(height: 39)
-        .background(LoginCutShape(cut: 13).fill(.black.opacity(0.94)))
-        .overlay(LoginCutShape(cut: 13).stroke(accent, lineWidth: 1))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(activeUsers.map { "Usuários ativos: \($0)" } ?? "Usuários ativos: indisponível")
     }
 
@@ -267,25 +281,6 @@ struct LicenseGateCloudflare<Content: View>: View {
             activeUsers = try JSONDecoder().decode(StatsResponse.self, from: data).count
         } catch {
             if !Task.isCancelled { activeUsers = nil }
-        }
-    }
-
-    private struct LoginCutShape: Shape {
-        let cut: CGFloat
-
-        func path(in rect: CGRect) -> Path {
-            let c = min(cut, min(rect.width, rect.height) / 2)
-            var p = Path()
-            p.move(to: CGPoint(x: rect.minX + c, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.maxX - c, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + c))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - c))
-            p.addLine(to: CGPoint(x: rect.maxX - c, y: rect.maxY))
-            p.addLine(to: CGPoint(x: rect.minX + c, y: rect.maxY))
-            p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - c))
-            p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + c))
-            p.closeSubpath()
-            return p
         }
     }
 
