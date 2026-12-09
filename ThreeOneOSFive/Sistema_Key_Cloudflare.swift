@@ -23,6 +23,7 @@ struct LicenseGateCloudflare<Content: View>: View {
     @State private var expiryDate: Date?
     @State private var busy = false
     @State private var message = ""
+    @State private var activeUsers: Int?
 
     private let content: () -> Content
     private let endpoint = URL(string: "https://teus7x-api.ms6719987.workers.dev/validate")!
@@ -89,183 +90,184 @@ struct LicenseGateCloudflare<Content: View>: View {
         }
     }
 
-    private let accent = Color(red: 1, green: 0.035, blue: 0.075)
-    private let deepRed = Color(red: 0.33, green: 0.006, blue: 0.025)
+    private let accent = Color(red: 1, green: 0.025, blue: 0.035)
+    private let buttonRed = Color(red: 0.64, green: 0.012, blue: 0.025)
+
+    // The public statistics route must be provided by the licensing server.
+    private var statsEndpoint: URL {
+        if let configured = Bundle.main.object(forInfoDictionaryKey: "TeusActiveUsersURL") as? String,
+           let url = URL(string: configured), url.scheme == "https", url.host != nil {
+            return url
+        }
+        return endpoint.deletingLastPathComponent().appendingPathComponent("stats")
+    }
+
+    private struct StatsResponse: Decodable {
+        let activeUsers: Int?
+        let active_users: Int?
+        let usuariosAtivos: Int?
+
+        var count: Int? {
+            guard let value = activeUsers ?? active_users ?? usuariosAtivos, value >= 0 else { return nil }
+            return value
+        }
+    }
 
     private var loginScreen: some View {
         GeometryReader { geometry in
+            let fullHeight = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+            let controlWidth = min(geometry.size.width * 0.86, 440)
             ZStack {
                 Color.black.ignoresSafeArea()
-                RadialGradient(colors: [deepRed.opacity(0.5), .black],
-                               center: .topTrailing, startRadius: 0, endRadius: 430)
-                    .ignoresSafeArea()
+                GeometryReader { artGeometry in
+                    Image("TeusLoginHero")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: artGeometry.size.width, height: artGeometry.size.height)
+                        .clipped()
+                        .accessibilityHidden(true)
+                }
+                .ignoresSafeArea()
                 ScrollView {
                     VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        Image("TeusLoginHero")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: 460)
-                            .accessibilityLabel("TEUS7X — Acesso premium")
-                            .mask(
-                                LinearGradient(stops: [
-                                    .init(color: .white, location: 0),
-                                    .init(color: .white, location: 0.965),
-                                    .init(color: .clear, location: 1)
-                                ], startPoint: .top, endPoint: .bottom)
-                            )
                         loginPanel
-                            .padding(.horizontal, 22)
-                            .padding(.top, 12)
-                            .frame(maxWidth: 460)
-                        Spacer(minLength: 24)
+                            .frame(width: controlWidth)
+                            .padding(.top, max(16, fullHeight * 0.627 - geometry.safeAreaInsets.top))
                         loginFooter
-                            .padding(.horizontal, 22)
-                            .padding(.bottom, 12)
-                            .frame(maxWidth: 460)
+                            .frame(width: controlWidth * 0.88)
+                            .padding(.top, 26)
+                        if !message.isEmpty {
+                            Text(message)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .padding(10)
+                                .frame(width: controlWidth)
+                                .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 8))
+                                .padding(.top, 8)
+                                .accessibilityLabel(message)
+                        }
                     }
+                    .padding(.bottom, 12)
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: geometry.size.height)
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
+                .accessibilityLabel("TEUS7X External")
             }
         }
         .preferredColorScheme(.dark)
+        .task {
+            while !Task.isCancelled {
+                if scenePhase == .active { await refreshActiveUsers() }
+                do {
+                    try await Task.sleep(nanoseconds: 30_000_000_000)
+                } catch { return }
+            }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { Task { await refreshActiveUsers() } }
+        }
     }
 
     private var loginPanel: some View {
-        VStack(spacing: 16) {
-            Text("ACESSO POR KEY")
-                .font(.system(size: 17, weight: .black))
-                .tracking(1.8)
-                .foregroundStyle(.white)
-                .padding(.top, 30)
-                .accessibilityAddTraits(.isHeader)
-
-            HStack(spacing: 12) {
+        VStack(spacing: 20) {
+            HStack(spacing: 14) {
                 Image(systemName: "key.fill")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(accent.opacity(0.85))
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(accent)
                     .accessibilityHidden(true)
-                TextField("", text: $key, prompt: Text("Digite sua key").foregroundColor(.gray))
-                    .font(.system(size: 16, weight: .medium))
+                Rectangle()
+                    .fill(accent.opacity(0.9))
+                    .frame(width: 1, height: 23)
+                    .accessibilityHidden(true)
+                TextField("", text: $key, prompt: Text("INSIRA SUA KEY").foregroundColor(.gray))
+                    .font(.system(size: 15, weight: .bold))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled(true)
                     .foregroundColor(.white)
                     .tint(accent)
                     .submitLabel(.go)
                     .disabled(busy)
-                    .accessibilityLabel("Digite sua key")
+                    .accessibilityLabel("Insira sua key")
                     .onSubmit { submit() }
             }
             .padding(.horizontal, 15)
-            .frame(height: 52)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(LinearGradient(colors: [Color.white.opacity(0.055), deepRed.opacity(0.24)],
-                                         startPoint: .top, endPoint: .bottom))
-            )
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(accent.opacity(0.8), lineWidth: 1))
-
-            Text("A key será salva automaticamente após o primeiro login.")
-                .font(.system(size: 11, weight: .medium, design: .default).italic())
-                .foregroundStyle(.white.opacity(0.68))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            .frame(height: 53)
+            .background(.black.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(accent, lineWidth: 1.6))
 
             Button(action: submit) {
-                ZStack {
-                    LoginCutShape(cut: 9)
-                        .fill(LinearGradient(colors: [deepRed, accent.opacity(0.83), deepRed],
-                                             startPoint: .top, endPoint: .bottom))
-                    LoginCutShape(cut: 9)
-                        .stroke(LinearGradient(colors: [accent, .white.opacity(0.85), accent],
-                                               startPoint: .leading, endPoint: .trailing), lineWidth: 1.2)
-                    HStack(spacing: 12) {
-                        if busy {
-                            ProgressView().tint(.white)
-                            Text("VALIDANDO")
-                        } else {
-                            Text("ENTRAR")
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 17, weight: .heavy))
-                        }
+                HStack(spacing: 10) {
+                    if busy {
+                        ProgressView().tint(.white)
+                        Text("VALIDANDO")
+                    } else {
+                        Text("ENTRAR")
+                        Image(systemName: "chevron.right.2")
+                            .font(.system(size: 19, weight: .heavy))
                     }
-                    .font(.system(size: 20, weight: .black).italic())
-                    .tracking(1.5)
-                    .foregroundColor(.white)
                 }
-                .frame(height: 54)
-                .shadow(color: accent.opacity(0.42), radius: 11)
+                .font(.system(size: 23, weight: .black).italic())
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 56)
+                .background(buttonRed, in: RoundedRectangle(cornerRadius: 15))
             }
             .buttonStyle(.plain)
             .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.70 : 1)
-
-            if !message.isEmpty {
-                Text(message)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(accent)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
-
-            HStack(spacing: 8) {
-                Image(systemName: "checkmark.shield")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(accent)
-                Text("Validação segura")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.76))
-            }
-            .padding(.top, 3)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 22)
-        .frame(maxWidth: .infinity)
-        .background {
-            LoginCutShape(cut: 25)
-                .fill(LinearGradient(colors: [Color(red: 0.12, green: 0.025, blue: 0.035), .black, deepRed.opacity(0.55)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(LoginCutShape(cut: 25).stroke(accent.opacity(0.82), lineWidth: 1))
-                .shadow(color: accent.opacity(0.19), radius: 14)
-        }
-        .overlay(alignment: .top) {
-            ZStack {
-                LoginCutShape(cut: 12)
-                    .fill(LinearGradient(colors: [.black, deepRed], startPoint: .top, endPoint: .bottom))
-                LoginCutShape(cut: 12).stroke(accent, lineWidth: 1)
-                Image(systemName: "key.fill")
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundColor(accent)
-                    .shadow(color: accent.opacity(0.8), radius: 8)
-            }
-            .frame(width: 74, height: 56)
-            .offset(y: -29)
-            .accessibilityHidden(true)
+            .opacity(busy ? 0.75 : 1)
+            .padding(.horizontal, 5)
         }
     }
 
     private var loginFooter: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(accent)
-                .frame(width: 7, height: 7)
-                .shadow(color: accent, radius: 4)
+        HStack(spacing: 10) {
+            Image(systemName: "person.3.fill")
+                .font(.system(size: 19, weight: .bold))
+                .foregroundStyle(accent)
                 .accessibilityHidden(true)
-            Text("Validação online")
-                .font(.system(size: 11, weight: .medium))
-            Spacer()
-            Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")")
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.55))
+            Rectangle()
+                .fill(accent)
+                .frame(width: 1, height: 19)
+                .accessibilityHidden(true)
+            Text("USUÁRIOS ATIVOS:")
+                .font(.system(size: 13, weight: .heavy))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            Text(activeUsers.map { $0.formatted() } ?? "—")
+                .font(.system(size: 19, weight: .black))
+                .monospacedDigit()
+                .foregroundStyle(accent)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
         }
-        .foregroundStyle(.white.opacity(0.85))
-        .padding(.horizontal, 17)
-        .frame(height: 34)
-        .background(LoginCutShape(cut: 10).fill(deepRed.opacity(0.24)))
-        .overlay(LoginCutShape(cut: 10).stroke(accent.opacity(0.45), lineWidth: 0.8))
+        .padding(.horizontal, 13)
+        .frame(maxWidth: .infinity)
+        .frame(height: 39)
+        .background(LoginCutShape(cut: 13).fill(.black.opacity(0.94)))
+        .overlay(LoginCutShape(cut: 13).stroke(accent, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(activeUsers.map { "Usuários ativos: \($0)" } ?? "Usuários ativos: indisponível")
+    }
+
+    @MainActor
+    private func refreshActiveUsers() async {
+        do {
+            var request = URLRequest(url: statsEndpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+            request.httpMethod = "GET"
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard !Task.isCancelled else { return }
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                activeUsers = nil
+                return
+            }
+            activeUsers = try JSONDecoder().decode(StatsResponse.self, from: data).count
+        } catch {
+            if !Task.isCancelled { activeUsers = nil }
+        }
     }
 
     private struct LoginCutShape: Shape {
