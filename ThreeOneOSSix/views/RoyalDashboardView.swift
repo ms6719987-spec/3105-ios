@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AVFoundation
 
 struct RoyalDashboardView: View {
     @Environment(\.licenseExpiry) private var licenseExpiry
@@ -8,6 +9,7 @@ struct RoyalDashboardView: View {
     @State private var workingIDs = Set<UUID>()
     @State private var actionError: String?
     @State private var actionSuccess: String?
+    @State private var speechSynthesizer = AVSpeechSynthesizer()
 
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
@@ -239,6 +241,13 @@ struct RoyalDashboardView: View {
         DevicePatchService.latestReceipt(projectID: item.id) != nil
     }
 
+    private func speak(_ message: String) {
+        let utterance = AVSpeechUtterance(string: message)
+        utterance.voice = AVSpeechSynthesisVoice(language: "pt-BR")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        speechSynthesizer.speak(utterance)
+    }
+
     private func toggleFile(_ item: PatchLibraryItem) {
         guard !workingIDs.contains(item.id) else { return }
         if item.isLocked {
@@ -247,6 +256,9 @@ struct RoyalDashboardView: View {
         }
         workingIDs.insert(item.id)
         let activeReceipt = DevicePatchService.latestReceipt(projectID: item.id)
+        if activeReceipt == nil {
+            speak("Aguarde")
+        }
         Task.detached(priority: .userInitiated) {
             do {
                 if let receipt = activeReceipt {
@@ -264,6 +276,7 @@ struct RoyalDashboardView: View {
                     workingIDs.remove(item.id)
                     store.reload()
                     actionSuccess = activeReceipt == nil ? "ARQUIVO ATIVADO COM SUCESSO" : "ARQUIVO DESATIVADO COM SUCESSO"
+                    speak(activeReceipt == nil ? "HS ativado" : "HS desativado")
                 }
             } catch {
                 await MainActor.run {
