@@ -80,10 +80,10 @@ struct OnboardingView: View {
 
     private var header: some View {
         VStack(spacing: 12) {
-            Image("TutorialAstro")
+            Image("LoginBrand")
                 .resizable()
                 .interpolation(.high)
-                .scaledToFill()
+                .scaledToFit()
                 .frame(width: 72, height: 72)
                 .clipShape(Circle())
                 .accessibilityLabel("ASTRO7X")

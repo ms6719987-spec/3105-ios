@@ -10,9 +10,9 @@ struct RoyalDashboardView: View {
     @State private var actionError: String?
     @State private var actionSuccess: String?
 
-    private let red = Color(red: 1, green: 0, blue: 0)
+    private let red = Color(red: 0.66, green: 0.22, blue: 1)
     private let panel = Color.clear
-    private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
+    private let outline = Color(red: 0.19, green: 0.055, blue: 0.31)
     private let background = Color.black
     private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")]
 
