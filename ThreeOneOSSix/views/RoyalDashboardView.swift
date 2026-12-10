@@ -9,7 +9,6 @@ struct RoyalDashboardView: View {
     @State private var workingIDs = Set<UUID>()
     @State private var actionError: String?
     @State private var actionSuccess: String?
-    @State private var speechSynthesizer = AVSpeechSynthesizer()
 
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
@@ -19,29 +18,78 @@ struct RoyalDashboardView: View {
 
     private func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
 
+    private func textureName(_ item: PatchLibraryItem) -> String? {
+        let names = [item.packageURL.deletingPathExtension().lastPathComponent, item.project?.name ?? ""]
+        for name in names {
+            let normalized = name.lowercased().replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
+            switch normalized {
+            case "persdimitri": return "PERS - DIMITRI"
+            case "persalok22": return "PERS - ALOK 22"
+            case "persalok2": return "PERS - ALOK 2"
+            case "perssantino2", "perssantino": return "PERS - SANTINO"
+            default: continue
+            }
+        }
+        return nil
+    }
+
     private func displayName(_ item: PatchLibraryItem) -> String {
+        if let name = textureName(item) { return name }
         let original = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
         return original
+            .replacingOccurrences(of: "├ç", with: "Ç")
             .replacingOccurrences(of: "PESCOC╠ºO", with: "PESCOÇO")
             .replacingOccurrences(of: "PESCOÇO", with: "PESCOÇO")
-            .replacingOccurrences(of: #"(?i)[ _/-]*(FFTH|FFMAX)$"#, with: "", options: .regularExpression)
+            .precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: #"(?i)(?:\s*[-–—_/]\s*|\s+)(?:FFTH|FFMAX|MAX)\s*[-–—_]*\s*$"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func cardImage(_ item: PatchLibraryItem) -> String {
+        guard selectedCategory == "TEXTURA" else { return "HSCardIcon" }
+        return ["PERS - DIMITRI": "DimitriSkin", "PERS - ALOK 22": "Alok22Skin",
+                "PERS - ALOK 2": "AlokSkin", "PERS - SANTINO": "SantinoSkin"][displayName(item)] ?? "HSCardIcon"
+    }
+
+    private func matchesCategory(_ item: PatchLibraryItem) -> Bool {
+        // Match the 3105 catalog: named bundled textures, and directory-based
+        // filters for imported projects. Hologram has no configured filter there.
+        if selectedCategory == "HOLOGRAMA" { return false }
+        let filename = item.packageURL.deletingPathExtension().lastPathComponent.lowercased()
+        let bundledURL = Bundle.main.resourceURL?.appendingPathComponent("BundledPatches", isDirectory: true)
+            .appendingPathComponent(item.packageURL.lastPathComponent)
+        let isBundled = bundledURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        if isBundled {
+            if textureName(item) != nil || filename.hasPrefix("optionalab_avatar") { return selectedCategory == "TEXTURA" }
+            if filename.hasSuffix(" apostado") { return selectedCategory == "APOSTADO" }
+            if filename.contains("max") { return selectedCategory == "FF MAX" }
+            return selectedCategory == "FF NORMAL"
+        }
+        guard let project = item.project, item.canInspectContents else { return false }
+        let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
+        let assetID: String
+        switch selectedCategory {
+        case "TEXTURA":
+            return paths.contains { path in path.split(separator: "/").contains { $0.lowercased().hasPrefix("optionalab_avatar") } }
+        case "APOSTADO":
+            return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") }
+        case "FF NORMAL": assetID = "U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
+        case "FF MAX": assetID = "YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D"
+        default: return false
+        }
+        return paths.contains { path in
+            path.split(separator: "/").contains { $0.lowercased() == "assetindexer.\(assetID.lowercased())" }
+        }
     }
 
     private var listedFiles: [PatchLibraryItem] {
         var seen = Set<String>()
         return store.items.filter { item in
-            // A categoria original está no nome do arquivo .3105; o nome interno
-            // do projeto pode não conter FFMAX após a importação.
-            let filename = item.packageURL.deletingPathExtension().lastPathComponent.uppercased()
-            let projectName = (item.project?.name ?? "").uppercased()
-            let isMax = filename.contains("FFMAX") || filename.contains("FF MAX")
-                || projectName.contains("FFMAX") || projectName.contains("FF MAX")
-            let isAP = filename.hasPrefix("AP ") || projectName.hasPrefix("AP ")
-            let category = isMax ? "FF MAX" : isAP ? "AP" : "FF NORMAL"
+            guard matchesCategory(item) else { return false }
             let key = displayName(item).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                .lowercased()
                 .replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
-            return category == selectedCategory && seen.insert(key).inserted
+            return seen.insert(key).inserted
         }.sorted { displayName($0).localizedStandardCompare(displayName($1)) == .orderedAscending }
     }
 
@@ -173,7 +221,7 @@ struct RoyalDashboardView: View {
                 }
             }
             }
-            if selectedCategory == "HOLOGRAMA" || selectedCategory == "TEXTURA" {
+            if selectedCategory == "HOLOGRAMA" {
                 Text("Nenhum patch nesta categoria.").font(font(12))
                     .foregroundStyle(.gray).frame(maxWidth: .infinity).padding(.vertical, 20)
             } else if listedFiles.isEmpty {
@@ -185,16 +233,16 @@ struct RoyalDashboardView: View {
                     ForEach(listedFiles) { item in
                         Button { toggleFile(item) } label: {
                             HStack(spacing: 14) {
-                                Image("HSCardIcon")
+                                Image(cardImage(item))
                                     .resizable().scaledToFit().padding(2)
-                                    .frame(width: 47, height: 47)
+                                    .frame(width: selectedCategory == "TEXTURA" ? 64 : 47, height: selectedCategory == "TEXTURA" ? 80 : 47)
                                     .background(Color.black,
                                                 in: RoundedRectangle(cornerRadius: 11))
-                                    .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline))
+                                    .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline.opacity(selectedCategory == "TEXTURA" ? 0 : 1)))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(displayName(item)).font(.system(size: 14, weight: .black, design: .rounded)).tracking(0.3).foregroundStyle(.white)
+                                    Text(displayName(item) == "PERS - ALOK 22" ? "PERS - ALOK 2" : displayName(item)).font(.system(size: 14, weight: .black, design: .rounded)).tracking(0.3).foregroundStyle(.white)
                                         .lineLimit(3).multilineTextAlignment(.leading)
-                                    Text(selectedCategory).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(red)
+                                    Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(red)
                                 }
                                 Spacer(minLength: 4)
                                 if workingIDs.contains(item.id) {
@@ -207,7 +255,7 @@ struct RoyalDashboardView: View {
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: 82)
+                            .frame(height: selectedCategory == "TEXTURA" ? 100 : 82)
                             .background(.black, in: RoundedRectangle(cornerRadius: 20))
                                 .overlay {
                                     TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
@@ -241,13 +289,12 @@ struct RoyalDashboardView: View {
         DevicePatchService.latestReceipt(projectID: item.id) != nil
     }
 
+    @MainActor
     private func speak(_ message: String) {
-        let utterance = AVSpeechUtterance(string: message)
-        utterance.voice = AVSpeechSynthesisVoice(language: "pt-BR")
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-        speechSynthesizer.speak(utterance)
+        DashboardVoicePrompts.shared.enqueue(message)
     }
 
+    @MainActor
     private func toggleFile(_ item: PatchLibraryItem) {
         guard !workingIDs.contains(item.id) else { return }
         if item.isLocked {
@@ -317,5 +364,81 @@ struct RoyalDashboardView: View {
 private enum SharedLEDClock {
     static func phase(at date: Date) -> Double {
         date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0
+    }
+}
+
+
+// Local voice clips avoid reliance on installed speech-synthesis voices.
+@MainActor
+private final class DashboardVoicePrompts: NSObject, AVAudioPlayerDelegate {
+    static let shared = DashboardVoicePrompts()
+    private var player: AVAudioPlayer?
+    private var pending: [String] = []
+    private var sessionActive = false
+
+    func enqueue(_ message: String) {
+        let name: String
+        switch message {
+        case "Aguarde": name = "aguarde"
+        case "HS ativado": name = "hs_ativado"
+        case "HS desativado": name = "hs_desativado"
+        default: return
+        }
+        pending.append(name)
+        if player == nil { playNext() }
+    }
+
+    private func playNext() {
+        player = nil
+        while !pending.isEmpty {
+            let name = pending.removeFirst()
+            guard let url = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "VoicePrompts") else {
+                NSLog("Voice prompt missing: %@", name)
+                continue
+            }
+            do {
+                let session = AVAudioSession.sharedInstance()
+                if !sessionActive {
+                    try session.setCategory(.playback, mode: .default, options: [.duckOthers])
+                    try session.setActive(true)
+                    sessionActive = true
+                }
+                let next = try AVAudioPlayer(contentsOf: url)
+                next.delegate = self
+                next.volume = 1.0
+                next.prepareToPlay()
+                player = next
+                if next.play() { return }
+                player = nil
+                NSLog("Voice prompt could not start: %@", name)
+            } catch {
+                player = nil
+                NSLog("Voice prompt error: %@", error.localizedDescription)
+            }
+        }
+        if sessionActive {
+            do {
+                try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+            } catch {
+                NSLog("Voice audio session release: %@", error.localizedDescription)
+            }
+            sessionActive = false
+        }
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        let finished = ObjectIdentifier(player)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.player, ObjectIdentifier(current) == finished else { return }
+            self.playNext()
+        }
+    }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        let finished = ObjectIdentifier(player)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.player, ObjectIdentifier(current) == finished else { return }
+            self.playNext()
+        }
     }
 }
