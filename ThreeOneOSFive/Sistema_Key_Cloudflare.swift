@@ -234,27 +234,26 @@ struct LicenseGateCloudflare<Content: View>: View {
         }
         .padding(18)
         .background(Color.black, in: RoundedRectangle(cornerRadius: 25))
-        .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(accent, lineWidth: 1))
     }
 
     private var loginFooter: some View {
-        HStack(spacing: 17) {
+        HStack(spacing: 10) {
             Image(systemName: "person.3.fill")
-                .font(.system(size: 37, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(accent)
                 .accessibilityHidden(true)
             Rectangle()
                 .fill(Color.white.opacity(0.7))
-                .frame(width: 1, height: 38)
+                .frame(width: 1, height: 26)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("USUÁRIOS ATIVOS")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                 Text(activeUsers.map { $0.formatted() } ?? "—")
-                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .font(.system(size: 20, weight: .black, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(accent)
                     .lineLimit(1)
