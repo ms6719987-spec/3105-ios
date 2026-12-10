@@ -368,76 +368,156 @@ private enum SharedLEDClock {
 }
 
 
-// Local voice clips avoid reliance on installed speech-synthesis voices.
+// Prefer the best installed Brazilian Portuguese voice, with bundled audio as a fallback.
 @MainActor
-private final class DashboardVoicePrompts: NSObject, AVAudioPlayerDelegate {
+private final class DashboardVoicePrompts: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
     static let shared = DashboardVoicePrompts()
+    private let synthesizer = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
+    private var utterance: AVSpeechUtterance?
+    private var currentName: String?
     private var pending: [String] = []
     private var sessionActive = false
+    private var startWatchdog: Task<Void, Never>?
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
 
     func enqueue(_ message: String) {
-        let name: String
         switch message {
-        case "Aguarde": name = "aguarde"
-        case "HS ativado": name = "hs_ativado"
-        case "HS desativado": name = "hs_desativado"
+        case "Aguarde": pending.append("aguarde")
+        case "HS ativado": pending.append("hs_ativado")
+        case "HS desativado": pending.append("hs_desativado")
         default: return
         }
-        pending.append(name)
-        if player == nil { playNext() }
+        if currentName == nil { playNext() }
+    }
+
+    private func preferredVoice() -> AVSpeechSynthesisVoice? {
+        let voices = AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.lowercased().replacingOccurrences(of: "_", with: "-") == "pt-br" }
+        return voices.max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: "pt-BR")
+    }
+
+    private func activateSession() throws {
+        if !sessionActive {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.duckOthers])
+            try session.setActive(true)
+            sessionActive = true
+        }
     }
 
     private func playNext() {
+        startWatchdog?.cancel()
+        startWatchdog = nil
         player = nil
-        while !pending.isEmpty {
-            let name = pending.removeFirst()
-            guard let url = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "VoicePrompts") else {
-                NSLog("Voice prompt missing: %@", name)
-                continue
+        utterance = nil
+        currentName = nil
+        guard !pending.isEmpty else {
+            if sessionActive {
+                try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+                sessionActive = false
             }
-            do {
-                let session = AVAudioSession.sharedInstance()
-                if !sessionActive {
-                    try session.setCategory(.playback, mode: .default, options: [.duckOthers])
-                    try session.setActive(true)
-                    sessionActive = true
-                }
-                let next = try AVAudioPlayer(contentsOf: url)
-                next.delegate = self
-                next.volume = 1.0
-                next.prepareToPlay()
-                player = next
-                if next.play() { return }
-                player = nil
-                NSLog("Voice prompt could not start: %@", name)
-            } catch {
-                player = nil
-                NSLog("Voice prompt error: %@", error.localizedDescription)
-            }
+            return
         }
-        if sessionActive {
-            do {
-                try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-            } catch {
-                NSLog("Voice audio session release: %@", error.localizedDescription)
+        let name = pending.removeFirst()
+        currentName = name
+        do {
+            try activateSession()
+            if let voice = preferredVoice() {
+                let phrase: String
+                switch name {
+                case "aguarde": phrase = "Aguarde."
+                case "hs_ativado": phrase = "Agá ésse ativado."
+                default: phrase = "Agá ésse desativado."
+                }
+                let next = AVSpeechUtterance(string: phrase)
+                next.voice = voice
+                next.rate = AVSpeechUtteranceDefaultSpeechRate * 0.94
+                next.pitchMultiplier = 1.0
+                next.volume = 1.0
+                utterance = next
+                let id = ObjectIdentifier(next)
+                synthesizer.speak(next)
+                startWatchdog = Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    guard !Task.isCancelled, let self, let current = self.utterance,
+                          ObjectIdentifier(current) == id else { return }
+                    self.fallbackToClip()
+                }
+                return
             }
-            sessionActive = false
+        } catch {
+            NSLog("Voice session error: %@", error.localizedDescription)
+        }
+        fallbackToClip()
+    }
+
+    private func fallbackToClip() {
+        startWatchdog?.cancel()
+        startWatchdog = nil
+        utterance = nil
+        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        guard let name = currentName,
+              let url = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "VoicePrompts") else {
+            playNext()
+            return
+        }
+        do {
+            try activateSession()
+            let next = try AVAudioPlayer(contentsOf: url)
+            next.delegate = self
+            next.volume = 1.0
+            next.prepareToPlay()
+            player = next
+            if next.play() { return }
+        } catch {
+            NSLog("Voice fallback error: %@", error.localizedDescription)
+        }
+        playNext()
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.utterance, ObjectIdentifier(current) == id else { return }
+            self.startWatchdog?.cancel()
+            self.startWatchdog = nil
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.utterance, ObjectIdentifier(current) == id else { return }
+            self.playNext()
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.utterance, ObjectIdentifier(current) == id else { return }
+            self.fallbackToClip()
         }
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        let finished = ObjectIdentifier(player)
+        let id = ObjectIdentifier(player)
         Task { @MainActor [weak self] in
-            guard let self, let current = self.player, ObjectIdentifier(current) == finished else { return }
+            guard let self, let current = self.player, ObjectIdentifier(current) == id else { return }
             self.playNext()
         }
     }
 
     nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
-        let finished = ObjectIdentifier(player)
+        let id = ObjectIdentifier(player)
         Task { @MainActor [weak self] in
-            guard let self, let current = self.player, ObjectIdentifier(current) == finished else { return }
+            guard let self, let current = self.player, ObjectIdentifier(current) == id else { return }
             self.playNext()
         }
     }
