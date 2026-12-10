@@ -300,9 +300,9 @@ private struct RoyalDashboardView: View {
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
     @State private var showSupport = false
-    private let red = Color(red: 0.66, green: 0.22, blue: 1)
+    private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
-    private let outline = Color(red: 0.19, green: 0.055, blue: 0.31)
+    private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"),
         // ("APOSTADO", "bolt.fill"), // Temporariamente ocultada
@@ -458,7 +458,7 @@ private struct RoyalDashboardView: View {
                         .padding(.horizontal, 6)
                         .frame(height: 46)
                         .padding(.horizontal, item.0 == "APOSTADO" ? 8 : 10)
-                        .background(selectedCategory == item.0 ? red : Color(white: 0.06), in: Capsule())
+                        .background(selectedCategory == item.0 ? Color(red: 1, green: 0, blue: 0) : Color(white: 0.06), in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
@@ -521,7 +521,7 @@ private struct RoyalDashboardView: View {
                                             ]), center: .center, angle: angle)
                                         RoundedRectangle(cornerRadius: 20)
                                             .strokeBorder(led, lineWidth: 1.2)
-                                            .shadow(color: red.opacity(0.15), radius: 1.5)
+                                            .shadow(color: .red.opacity(0.15), radius: 1.5)
                                     }
                                     .allowsHitTesting(false)
                                 }
