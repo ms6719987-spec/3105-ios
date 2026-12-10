@@ -1,11 +1,11 @@
 import SwiftUI
 
 enum AppTheme {
-    // Paleta roxa Astro7x.
-    static let accent = Color(red: 0.66, green: 0.22, blue: 1)
-    static let pageBackground = Color(red: 0.02, green: 0, blue: 0.035)
-    static let consoleBackground = Color(red: 0.045, green: 0.005, blue: 0.075)
-    static let cardOutline = Color(red: 0.27, green: 0.075, blue: 0.43)
+    // Paleta da interface vermelha do Injetor 3105.
+    static let accent = Color(red: 1, green: 0.23, blue: 0.27)
+    static let pageBackground = Color(red: 0.035, green: 0, blue: 0.007)
+    static let consoleBackground = Color(red: 0.065, green: 0.005, blue: 0.012)
+    static let cardOutline = Color(red: 0.33, green: 0.075, blue: 0.095)
     static func royalFont(_ size: CGFloat) -> Font {
         .custom("Montserrat-Bold", size: size)
     }

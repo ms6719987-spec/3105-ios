@@ -86,7 +86,7 @@ struct OnboardingView: View {
                 .scaledToFit()
                 .frame(width: 72, height: 72)
                 .clipShape(Circle())
-                .accessibilityLabel("ASTRO7X")
+                .accessibilityLabel("TEUS7X")
             Text(language.text("onboarding.versions_title"))
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
