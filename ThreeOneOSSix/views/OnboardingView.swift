@@ -80,13 +80,13 @@ struct OnboardingView: View {
 
     private var header: some View {
         VStack(spacing: 12) {
-            Image("LoginBrand")
+            Image("TutorialAstro")
                 .resizable()
                 .interpolation(.high)
-                .scaledToFit()
+                .scaledToFill()
                 .frame(width: 72, height: 72)
                 .clipShape(Circle())
-                .accessibilityLabel("TEUS7X")
+                .accessibilityLabel("ASTRO7X")
             Text(language.text("onboarding.versions_title"))
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
