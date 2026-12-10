@@ -112,7 +112,7 @@ struct LicenseGateCloudflare<Content: View>: View {
                 LinearGradient(
                     colors: [
                         Color.black,
-                        Color(red: 0.11, green: 0.0, blue: 0.015).opacity(0.85),
+                        Color(red: 0.055, green: 0.0, blue: 0.12).opacity(0.85),
                         Color.black
                     ],
                     startPoint: .topLeading,
@@ -127,14 +127,16 @@ struct LicenseGateCloudflare<Content: View>: View {
                         Image("LoginBrand")
                             .resizable()
                             .interpolation(.high)
-                            .scaledToFit()
-                            .frame(width: min(geometry.size.width * 0.56, 240))
-                            .shadow(color: .red.opacity(0.22), radius: 18, y: 4)
+                            .scaledToFill()
+                            .frame(width: min(geometry.size.width * 0.56, 240),
+                                   height: min(geometry.size.width * 0.56, 240))
+                            .clipShape(Circle())
+                            .shadow(color: Color(red: 0.58, green: 0.12, blue: 1).opacity(0.22), radius: 18, y: 4)
 
                         Text("EXTERNAL")
                             .font(.system(size: 33, weight: .heavy, design: .rounded))
                             .tracking(4)
-                            .foregroundColor(Color(red: 1, green: 0.17, blue: 0.2))
+                            .foregroundColor(Color(red: 0.66, green: 0.24, blue: 1))
 
                         Text("ENTRAR NA SUA CONTA")
                             .font(.system(size: 12, weight: .semibold))
@@ -148,7 +150,7 @@ struct LicenseGateCloudflare<Content: View>: View {
                         HStack(spacing: 14) {
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(Color(red: 1, green: 0.22, blue: 0.26))
+                                .foregroundColor(Color(red: 0.68, green: 0.26, blue: 1))
 
                             TextField("Key", text: $key)
                                 .textInputAutocapitalization(.characters)
@@ -186,8 +188,8 @@ struct LicenseGateCloudflare<Content: View>: View {
                             .background(
                                 LinearGradient(
                                     colors: [
-                                        Color(red: 1, green: 0.25, blue: 0.34),
-                                        Color(red: 0.93, green: 0.03, blue: 0.12)
+                                        Color(red: 0.65, green: 0.17, blue: 1),
+                                        Color(red: 0.34, green: 0.025, blue: 0.69)
                                     ],
                                     startPoint: .leading,
                                     endPoint: .trailing
@@ -210,21 +212,21 @@ struct LicenseGateCloudflare<Content: View>: View {
 
                     Spacer(minLength: 44)
 
-                    VStack(spacing: 6) {
-                        HStack(spacing: 16) {
+                    VStack(spacing: 3) {
+                        HStack(spacing: 9) {
                             Image(systemName: "person.2.fill")
-                                .font(.system(size: 22, weight: .bold))
-                                .foregroundColor(Color(red: 1, green: 0.18, blue: 0.22))
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(Color(red: 0.68, green: 0.22, blue: 1))
 
                             Text("USUÁRIOS ATIVOS")
-                                .font(.system(size: 16, weight: .semibold))
-                                .tracking(1.8)
+                                .font(.system(size: 11, weight: .semibold))
+                                .tracking(1.0)
                                 .foregroundColor(.white.opacity(0.82))
                         }
 
                         Text(activeUsersText)
-                            .font(.system(size: 28, weight: .heavy, design: .rounded))
-                            .foregroundColor(Color(red: 1, green: 0.15, blue: 0.2))
+                            .font(.system(size: 19, weight: .heavy, design: .rounded))
+                            .foregroundColor(Color(red: 0.70, green: 0.24, blue: 1))
                     }
                     .padding(.bottom, 34)
                 }
