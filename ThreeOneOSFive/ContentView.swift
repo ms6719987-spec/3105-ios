@@ -43,28 +43,27 @@ struct ContentView: View {
     }
 
     var body: some View {
-        GeometryReader { viewport in
-            ZStack(alignment: .bottom) {
-                Group {
-                    if horizontalSizeClass == .regular {
-                        regularLayout
-                    } else {
-                        compactLayout
-                    }
+        VStack(spacing: 0) {
+            Group {
+                if horizontalSizeClass == .regular {
+                    regularLayout
+                } else {
+                    compactLayout
                 }
-                .frame(width: viewport.size.width, height: viewport.size.height)
-                .background(Color.black)
-
-                activeUsersFooter
-                    .padding(.bottom, max(6, viewport.safeAreaInsets.bottom))
-                    .frame(maxWidth: .infinity)
-                    .background(Color.clear)
-                    .accessibilityIdentifier("fixedActiveUsersFooter")
-                    .zIndex(2)
             }
-            .frame(width: viewport.size.width, height: viewport.size.height)
-            .background(Color.black.ignoresSafeArea())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            .layoutPriority(1)
+
+            activeUsersFooter
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(Color.black)
+                .accessibilityIdentifier("fixedActiveUsersFooter")
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
         .tint(AppTheme.accent)
         .imageScale(.small)
         .onChange(of: developerModeEnabled) { _ in
@@ -96,7 +95,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 2)
-        .background(Color.black.opacity(0.001))
+        .background(Color.black)
         .accessibilityElement(children: .combine)
     }
 
@@ -355,6 +354,7 @@ private struct RoyalDashboardView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 20)
+                .padding(.bottom, 14)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .layoutPriority(1)
