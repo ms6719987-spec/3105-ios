@@ -199,6 +199,7 @@ private extension AppSection {
 // Custom dashboard presentation. Existing Installed functionality remains available.
 private struct RoyalDashboardView: View {
     @Environment(\.licenseExpiry) private var licenseExpiry
+    @Environment(\.licenseActiveUsers) private var licenseActiveUsers
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
 
@@ -306,7 +307,7 @@ private struct RoyalDashboardView: View {
     private let categories: [(String, String)] = [
         ("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"),
         // ("APOSTADO", "bolt.fill"), // Temporariamente ocultada
-        ("HOLOGRAMA", "eye.fill"), ("TEXTURA", "gearshape.fill")
+        ("TEXTURA", "gearshape.fill")
     ]
 
     var body: some View {
@@ -322,6 +323,9 @@ private struct RoyalDashboardView: View {
                 .padding(.top, 20)
             }
 
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            activeUsersFooter
         }
         .preferredColorScheme(.dark)
         .onAppear { prepareBundledImports() }
@@ -361,6 +365,30 @@ private struct RoyalDashboardView: View {
         }
     }
 
+
+    private var activeUsersFooter: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "person.2.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(red)
+                .accessibilityHidden(true)
+            Text("USUÁRIOS ATIVOS")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .tracking(0.5)
+                .foregroundStyle(.white.opacity(0.78))
+            Text(licenseActiveUsers)
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(red)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(Color.black)
+        .overlay(alignment: .top) {
+            Rectangle().fill(outline).frame(height: 1)
+        }
+        .accessibilityElement(children: .combine)
+    }
 
     private var iphoneModelName: String {
         var systemInfo = utsname()
@@ -462,6 +490,23 @@ private struct RoyalDashboardView: View {
                     }.buttonStyle(.plain)
                 }
             }
+            }
+            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
+                HStack(alignment: .center, spacing: 12) {
+                    Capsule()
+                        .fill(red)
+                        .frame(width: 4, height: 46)
+                        .accessibilityHidden(true)
+                    Text("Entre no jogo até 40%, volte aqui e ative o patch escolhido. Retorne ao jogo e espere chegar ao lobby; quando chegar, volte aqui, desative o patch e retorne ao jogo.")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color(white: 0.90))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(14)
+                .background(Color(white: 0.035), in: RoundedRectangle(cornerRadius: 15))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline, lineWidth: 1))
             }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "APOSTADO" || selectedCategory == "TEXTURA" {
                 if listedFiles.isEmpty {
