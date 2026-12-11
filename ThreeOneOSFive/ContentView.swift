@@ -384,9 +384,6 @@ private struct RoyalDashboardView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         .background(Color.black)
-        .overlay(alignment: .top) {
-            Rectangle().fill(outline).frame(height: 1)
-        }
         .accessibilityElement(children: .combine)
     }
 
