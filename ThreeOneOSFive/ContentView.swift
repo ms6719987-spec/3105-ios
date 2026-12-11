@@ -3,7 +3,6 @@ import UIKit
 
 struct ContentView: View {
     @Environment(\.licenseActiveUsers) private var licenseActiveUsers
-    private let footerHeight: CGFloat = 48
     @Environment(\.appLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var patchDraftCoordinator: PatchDraftCoordinator
@@ -44,28 +43,35 @@ struct ContentView: View {
     }
 
     var body: some View {
-        GeometryReader { screen in
-            let height = max(0, screen.size.height)
-            let reserved = min(footerHeight, height)
-            VStack(spacing: 0) {
-                Group {
-                    if horizontalSizeClass == .regular {
-                        regularLayout
-                    } else {
-                        compactLayout
-                    }
-                }
-                .frame(width: screen.size.width, height: max(0, height - reserved))
-                .clipped()
-
-                activeUsersFooter
-                    .frame(width: screen.size.width, height: reserved, alignment: .bottom)
-                    .background(Color.black)
-                    .accessibilityIdentifier("fixedActiveUsersFooter")
+        Group {
+            if horizontalSizeClass == .regular {
+                regularLayout
+            } else {
+                compactLayout
             }
-            .frame(width: screen.size.width, height: height, alignment: .top)
         }
-        .background(Color.black.ignoresSafeArea())
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                Image(systemName: "person.2.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.red)
+                    .accessibilityHidden(true)
+                Text("USUÁRIOS ATIVOS")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.78))
+                Text(licenseActiveUsers)
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.red)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .background(Color.black)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("topActiveUsersCounter")
+        }
         .tint(AppTheme.accent)
         .imageScale(.small)
         .onChange(of: developerModeEnabled) { _ in
@@ -78,27 +84,6 @@ struct ContentView: View {
         .sheet(isPresented: $showLogs) { LogView() }
         .patchStorePresentation(patchStore)
         .repositoryStorePresentation(repositoryStore, patchStore: patchStore)
-    }
-
-    private var activeUsersFooter: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "person.2.fill")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color.red)
-                .accessibilityHidden(true)
-            Text("USUÁRIOS ATIVOS")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .tracking(0.5)
-                .foregroundStyle(.white.opacity(0.78))
-            Text(licenseActiveUsers)
-                .font(.system(size: 15, weight: .heavy, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(Color.red)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 20)
-        .background(Color.black)
-        .accessibilityElement(children: .combine)
     }
 
     private var compactLayout: some View {
@@ -236,7 +221,6 @@ private extension AppSection {
 
 // Custom dashboard presentation. Existing Installed functionality remains available.
 private struct RoyalDashboardView: View {
-
     @Environment(\.licenseExpiry) private var licenseExpiry
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var selectedCategory = "FF NORMAL"
@@ -348,19 +332,20 @@ private struct RoyalDashboardView: View {
         ("TEXTURA", "gearshape.fill")
     ]
 
-
     var body: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                statusPanel
-                categoryPanel
+        ZStack {
+            Color.black.ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 22) {
+                    statusPanel
+                    categoryPanel
+
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 20)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 20)
-            .padding(.bottom, 14)
+
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .onAppear { prepareBundledImports() }
         .onChange(of: patchStore.isBusy) { busy in
@@ -398,8 +383,6 @@ private struct RoyalDashboardView: View {
             Text("As informações de suporte não estão configuradas neste projeto.")
         }
     }
-
-
 
 
     private var iphoneModelName: String {
