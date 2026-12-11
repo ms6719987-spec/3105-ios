@@ -221,6 +221,23 @@ struct RoyalDashboardView: View {
                 }
             }
             }
+            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
+                HStack(alignment: .center, spacing: 12) {
+                    Capsule()
+                        .fill(red)
+                        .frame(width: 4, height: 46)
+                        .accessibilityHidden(true)
+                    Text("Entre no jogo até 40%, volte aqui e ative o patch escolhido. Retorne ao jogo e espere chegar ao lobby; quando chegar, volte aqui, desative o patch e retorne ao jogo.")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color(white: 0.90))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(14)
+                .background(Color(white: 0.035), in: RoundedRectangle(cornerRadius: 15))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline, lineWidth: 1))
+            }
             if listedFiles.isEmpty {
                 Text("Nenhum arquivo .3106 disponível para \(selectedCategory).")
                     .font(font(12)).foregroundStyle(.gray)
