@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
+    @Environment(\.licenseActiveUsers) private var licenseActiveUsers
+    private let footerHeight: CGFloat = 48
     @Environment(\.appLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var patchDraftCoordinator: PatchDraftCoordinator
@@ -42,14 +44,27 @@ struct ContentView: View {
     }
 
     var body: some View {
-        Group {
-            if horizontalSizeClass == .regular {
-                regularLayout
-            } else {
-                compactLayout
+        GeometryReader { screen in
+            let height = max(0, screen.size.height)
+            let reserved = min(footerHeight, height)
+            VStack(spacing: 0) {
+                Group {
+                    if horizontalSizeClass == .regular {
+                        regularLayout
+                    } else {
+                        compactLayout
+                    }
+                }
+                .frame(width: screen.size.width, height: max(0, height - reserved))
+                .clipped()
+
+                activeUsersFooter
+                    .frame(width: screen.size.width, height: reserved, alignment: .bottom)
+                    .background(Color.black)
+                    .accessibilityIdentifier("fixedActiveUsersFooter")
             }
+            .frame(width: screen.size.width, height: height, alignment: .top)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .tint(AppTheme.accent)
         .imageScale(.small)
@@ -63,6 +78,27 @@ struct ContentView: View {
         .sheet(isPresented: $showLogs) { LogView() }
         .patchStorePresentation(patchStore)
         .repositoryStorePresentation(repositoryStore, patchStore: patchStore)
+    }
+
+    private var activeUsersFooter: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "person.2.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Color.red)
+                .accessibilityHidden(true)
+            Text("USUÁRIOS ATIVOS")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .tracking(0.5)
+                .foregroundStyle(.white.opacity(0.78))
+            Text(licenseActiveUsers)
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.red)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 20)
+        .background(Color.black)
+        .accessibilityElement(children: .combine)
     }
 
     private var compactLayout: some View {
@@ -200,8 +236,6 @@ private extension AppSection {
 
 // Custom dashboard presentation. Existing Installed functionality remains available.
 private struct RoyalDashboardView: View {
-    @Environment(\.licenseActiveUsers) private var licenseActiveUsers
-    private let fixedFooterHeight: CGFloat = 38
 
     @Environment(\.licenseExpiry) private var licenseExpiry
     @EnvironmentObject private var patchStore: PatchProjectStore
@@ -314,50 +348,16 @@ private struct RoyalDashboardView: View {
         ("TEXTURA", "gearshape.fill")
     ]
 
-    private var activeUsersFooter: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "person.2.fill")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color.red)
-                .accessibilityHidden(true)
-            Text("USUÁRIOS ATIVOS")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .tracking(0.5)
-                .foregroundStyle(.white.opacity(0.78))
-            Text(licenseActiveUsers)
-                .font(.system(size: 15, weight: .heavy, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(Color.red)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 2)
-        .background(Color.black)
-        .accessibilityElement(children: .combine)
-    }
 
     var body: some View {
-        GeometryReader { viewport in
-            let footerHeight = min(fixedFooterHeight, viewport.size.height)
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(spacing: 22) {
-                        statusPanel
-                        categoryPanel
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 20)
-                    .padding(.bottom, 14)
-                }
-                .frame(width: viewport.size.width,
-                       height: max(0, viewport.size.height - footerHeight))
-                .clipped()
-
-                activeUsersFooter
-                    .frame(width: viewport.size.width, height: footerHeight)
-                    .background(Color.black)
-                    .accessibilityIdentifier("fixedActiveUsersFooter")
+        ScrollView {
+            VStack(spacing: 22) {
+                statusPanel
+                categoryPanel
             }
-            .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
+            .padding(.horizontal, 18)
+            .padding(.top, 20)
+            .padding(.bottom, 14)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
