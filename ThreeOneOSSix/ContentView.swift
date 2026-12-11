@@ -2,7 +2,6 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
-    @Environment(\.licenseActiveUsers) private var licenseActiveUsers
     @Environment(\.appLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var patchDraftCoordinator: PatchDraftCoordinator
@@ -21,28 +20,6 @@ struct ContentView: View {
             } else {
                 compactLayout
             }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                Image(systemName: "person.2.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.red)
-                    .accessibilityHidden(true)
-                Text("USUÁRIOS ATIVOS")
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.78))
-                Text(licenseActiveUsers)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.red)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity)
-            .background(Color.black)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("topActiveUsersCounter")
         }
         .tint(AppTheme.accent)
         .preferredColorScheme(.dark)

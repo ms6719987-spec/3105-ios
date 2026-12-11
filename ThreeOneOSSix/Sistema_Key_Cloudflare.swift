@@ -12,17 +12,6 @@ extension EnvironmentValues {
     }
 }
 
-private struct LicenseActiveUsersKey: EnvironmentKey {
-    static let defaultValue = "--"
-}
-
-extension EnvironmentValues {
-    var licenseActiveUsers: String {
-        get { self[LicenseActiveUsersKey.self] }
-        set { self[LicenseActiveUsersKey.self] = newValue }
-    }
-}
-
 /// Gate de licenciamento independente para apps SwiftUI convencionais.
 /// Use: LicenseGateCloudflare { SuaTelaPrincipal() }
 struct LicenseGateCloudflare<Content: View>: View {
@@ -64,9 +53,7 @@ struct LicenseGateCloudflare<Content: View>: View {
     var body: some View {
         Group {
             if authorized {
-                content()
-                    .environment(\.licenseExpiry, expiryDate)
-                    .environment(\.licenseActiveUsers, activeUsersText)
+                content().environment(\.licenseExpiry, expiryDate)
             } else {
                 loginScreen
             }
