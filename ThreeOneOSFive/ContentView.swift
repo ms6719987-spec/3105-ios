@@ -777,13 +777,20 @@ private enum SharedLEDClock {
 import SwiftUI
 import Foundation
 import UIKit
+import AVFoundation
+import PhotosUI
+import ImageIO
 
 private struct TCProfile: Decodable { let id: String; let name: String }
 private struct TCSession: Decodable { let token: String; let expires: Double; let me: TCProfile? }
 private struct TCMessage: Decodable, Identifiable {
     let id: Int; let author: String; let name: String; let body: String; let created: Double; let is_admin: Int; let mine: Bool
+    let kind: String?; let sticker: String?; let duration: Int?; let audio_available: Int?; let photo_available: Int?
 }
 private struct TCSnapshot: Decodable { let messages: [TCMessage]; let pin: String; let online: Int; let me: TCProfile? }
+private struct TCPhoto: Decodable { let photo: String }
+private struct TCPhotoPreview: Identifiable { let id = UUID(); let image: UIImage }
+private struct TCAudio: Decodable { let audio: String }
 private struct TCOk: Decodable { let ok: Bool }
 private struct TCFailure: Decodable { let error: String }
 private struct TCError: LocalizedError { let message: String; var errorDescription: String? { message } }
@@ -851,10 +858,35 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
         catch { self.error = error.localizedDescription }
     }
     func send(_ text: String) async -> Bool {
-        guard !sending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return await sendPayload(["text":text])
+    }
+    func sendSticker(_ id: String) async -> Bool {
+        await sendPayload(["kind":"sticker", "sticker":id])
+    }
+    func sendAudio(_ data: Data, duration: Int) async -> Bool {
+        guard data.count <= 135000 else { error = "Áudio muito grande. Grave uma mensagem mais curta."; return false }
+        return await sendPayload(["kind":"audio", "audio":data.base64EncodedString(), "duration":String(duration)])
+    }
+    func sendPhoto(_ data: Data) async -> Bool {
+        guard data.count <= 240000 else { error = "Foto muito grande."; return false }
+        return await sendPayload(["kind":"photo", "photo":data.base64EncodedString()])
+    }
+    func photo(_ id: Int) async throws -> Data {
+        let response: TCPhoto = try await request("photo/\(id)")
+        guard let data = Data(base64Encoded:response.photo), data.count <= 240000 else { throw TCError(message:"Foto inválida.") }
+        return data
+    }
+    private func sendPayload(_ payload: [String:String]) async -> Bool {
+        guard !sending else { return false }
         sending = true; defer { sending = false }
-        do { let _: TCOk = try await request("send",data:["text":text]); try? await refresh(); return true }
+        do { let _: TCOk = try await request("send",data:payload); try? await refresh(); return true }
         catch { self.error = error.localizedDescription; return false }
+    }
+    func audio(_ id: Int) async throws -> Data {
+        let clip: TCAudio = try await request("audio/\(id)")
+        guard let data = Data(base64Encoded:clip.audio), data.count <= 135000 else { throw TCError(message:"Áudio inválido.") }
+        return data
     }
     private func connect() {
         guard !stopped, profile != nil, socket == nil else { return }
@@ -874,14 +906,153 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     func stop() { stopped = true; disconnect(); token = ""; credentials = [:]; ready = false }
 }
 
+private struct TCSticker: Identifiable {
+    let id: String; let emoji: String; let title: String; let color: Color
+    static let pack: [TCSticker] = [
+        .init(id:"fire",emoji:"🔥",title:"BRABO",color:.orange), .init(id:"laugh",emoji:"😂",title:"KKKK",color:.yellow),
+        .init(id:"crown",emoji:"👑",title:"REI",color:.orange), .init(id:"heart",emoji:"❤️",title:"TAMO JUNTO",color:.red),
+        .init(id:"cool",emoji:"😎",title:"SUAVE",color:.cyan), .init(id:"clap",emoji:"👏",title:"BOA",color:.green),
+        .init(id:"skull",emoji:"💀",title:"RIP",color:.purple), .init(id:"wow",emoji:"😮",title:"EITA",color:.pink)
+    ]
+    var art: some View {
+        VStack(spacing:0) {
+            Text(emoji).font(.system(size:52)).shadow(color:color.opacity(0.5),radius:5)
+            Text(title).font(.system(size:12,weight:.black,design:.rounded)).foregroundStyle(.white)
+                .padding(.horizontal,7).padding(.vertical,4).background(color.opacity(0.75),in:Capsule())
+        }.padding(5).accessibilityLabel(title)
+    }
+}
+
+@MainActor private final class TCVoice: ObservableObject {
+    @Published var recording = false
+    @Published var permissionPending = false
+    @Published var seconds = 0
+    @Published var draft: Data?
+    @Published var duration = 0
+    @Published var playingID: Int?
+    @Published var loadingID: Int?
+    @Published var error = ""
+    private var recorder: AVAudioRecorder?
+    private var player: AVAudioPlayer?
+    private var file: URL?
+    private var started = Date()
+    private var timer: Task<Void,Never>?
+    private var playTask: Task<Void,Never>?
+    private var generation = UUID()
+    func begin() async {
+        guard !recording, !permissionPending, draft == nil else { return }
+        stopPlayback(); error = ""; permissionPending = true
+        let request = UUID(); generation = request
+        let session = AVAudioSession.sharedInstance()
+        let granted = await withCheckedContinuation { (c: CheckedContinuation<Bool,Never>) in session.requestRecordPermission { c.resume(returning:$0) } }
+        guard generation == request else { return }
+        permissionPending = false
+        guard granted else { error = "Permita o microfone nos Ajustes do iPhone."; return }
+        do {
+            try session.setCategory(.playAndRecord,mode:.default,options:[.defaultToSpeaker,.allowBluetooth])
+            try session.setActive(true)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("m4a")
+            file = url
+            let r = try AVAudioRecorder(url:url,settings:[AVFormatIDKey:kAudioFormatMPEG4AAC,AVSampleRateKey:16000,AVNumberOfChannelsKey:1,AVEncoderBitRateKey:24000,AVEncoderAudioQualityKey:AVAudioQuality.medium.rawValue])
+            recorder = r
+            guard r.record(forDuration:30) else { throw TCError(message:"Não foi possível gravar.") }
+            started = Date(); seconds = 0; recording = true
+            timer = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds:200_000_000)
+                    guard !Task.isCancelled, let self, self.recording else { return }
+                    self.seconds = min(30,Int(Date().timeIntervalSince(self.started)))
+                    if self.seconds >= 30 { self.finish(); return }
+                }
+            }
+        } catch { cancel(); self.error = error.localizedDescription }
+    }
+    func finish() {
+        guard recording else { return }
+        let elapsed = max(1,min(30,Int(ceil(Date().timeIntervalSince(started)))))
+        recorder?.stop(); recorder = nil; recording = false; timer?.cancel(); timer = nil
+        if let file { if let bytes = try? Data(contentsOf:file), !bytes.isEmpty, bytes.count <= 135000 { draft = bytes; duration = elapsed } else { error = "Não foi possível salvar o áudio. Grave novamente." }; try? FileManager.default.removeItem(at:file) }
+        file = nil; try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+    }
+    func cancel() {
+        generation = UUID(); permissionPending = false; timer?.cancel(); timer = nil
+        recorder?.stop(); recorder = nil; recording = false; draft = nil; duration = 0; seconds = 0
+        if let file { try? FileManager.default.removeItem(at:file) }; file = nil
+        try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+    }
+    func play(_ id: Int, model: TCModel) {
+        guard !recording, !permissionPending else { return }
+        if playingID == id || loadingID == id { stopPlayback(); return }
+        stopPlayback(); loadingID = id; error = ""
+        playTask = Task { [weak self] in
+            do {
+                let data = try await model.audio(id)
+                guard !Task.isCancelled, let self, self.loadingID == id else { return }
+                let session = AVAudioSession.sharedInstance(); try session.setCategory(.playback,mode:.default); try session.setActive(true)
+                let p = try AVAudioPlayer(data:data); self.player = p
+                guard p.play() else { throw TCError(message:"Não foi possível reproduzir.") }
+                self.loadingID = nil; self.playingID = id
+                while p.isPlaying && !Task.isCancelled { try? await Task.sleep(nanoseconds:200_000_000) }
+                if !Task.isCancelled, self.playingID == id { self.stopPlayback() }
+            } catch { guard !Task.isCancelled, let self else { return }; self.stopPlayback(); self.error = error.localizedDescription }
+        }
+    }
+    func stopPlayback() {
+        let hadPlayer = player != nil; playTask?.cancel(); playTask = nil; player?.stop(); player = nil; playingID = nil; loadingID = nil
+        if hadPlayer { try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation) }
+    }
+}
+
+private func tcCompressPhoto(_ bytes: Data) -> Data? {
+    guard let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache:false] as CFDictionary) else { return nil }
+    for size in [1200, 900, 640, 480] {
+        let options: [CFString:Any] = [kCGImageSourceCreateThumbnailFromImageAlways:true, kCGImageSourceCreateThumbnailWithTransform:true, kCGImageSourceThumbnailMaxPixelSize:size, kCGImageSourceShouldCacheImmediately:true]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source,0,options as CFDictionary) else { continue }
+        let image = UIImage(cgImage:cg)
+        for quality: CGFloat in [0.8, 0.6, 0.4] {
+            if let data = image.jpegData(compressionQuality:quality), data.count <= 240000 { return data }
+        }
+    }
+    return nil
+}
+
+private struct TCPhotoRow: View {
+    let message: TCMessage
+    @ObservedObject var model: TCModel
+    let onOpen: (UIImage) -> Void
+    @State private var image: UIImage?
+    @State private var failed = false
+    @State private var loading = false
+    var body: some View {
+        Group {
+            if message.photo_available != 1 { Label("Foto indisponível",systemImage:"photo").font(.caption).foregroundStyle(.gray) }
+            else if let image { Button { onOpen(image) } label: { Image(uiImage:image).resizable().scaledToFit().frame(maxWidth:230,maxHeight:250).clipShape(RoundedRectangle(cornerRadius:9)) }.buttonStyle(.plain).accessibilityLabel("Abrir foto") }
+            else { Button { Task { await load() } } label: { HStack { if loading { ProgressView() } else { Image(systemName:"photo"); Text(failed ? "Tentar novamente" : "Abrir foto") } }.frame(minHeight:70) }.buttonStyle(.plain).disabled(loading).foregroundStyle(.white) }
+        }.task(id:message.photo_available) { if message.photo_available == 1 { await load() } else { image = nil } }
+    }
+    @MainActor private func load() async {
+        guard !loading, image == nil, message.photo_available == 1 else { return }
+        loading = true; failed = false; defer { loading = false }
+        do { let data = try await model.photo(message.id); guard !Task.isCancelled else { return }; image = UIImage(data:data); failed = image == nil }
+        catch { if !Task.isCancelled { failed = true } }
+    }
+}
+
 struct TeusChatView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("license.savedKey") private var savedKey = ""
     @StateObject private var model = TCModel()
+    @StateObject private var voice = TCVoice()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var draft = ""
     @State private var name = ""
     @State private var showProfile = false
     @State private var showEmoji = false
+    @State private var showStickers = false
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var photoDraft: Data?
+    @State private var loadingPhoto = false
+    @State private var photoPreview: TCPhotoPreview?
     @State private var useLight = false
     private let accent = Color(red: 0.95, green: 0.08, blue: 0.15)
     private var canvas: Color { useLight ? Color(white: 0.94) : Color(red:0.055,green:0.045,blue:0.05) }
@@ -905,6 +1076,7 @@ struct TeusChatView: View {
             header
             if !model.pin.isEmpty { HStack(alignment:.top,spacing:9) { Image(systemName:"pin.fill").foregroundStyle(accent); Text(model.pin).font(.system(size:13,weight:.semibold)).foregroundStyle(ink).frame(maxWidth:.infinity,alignment:.leading) }.padding(12).background(bubble) }
             if !model.error.isEmpty { Text(model.error).font(.caption).foregroundStyle(accent).padding(8).frame(maxWidth:.infinity) }
+            if !voice.error.isEmpty { Text(voice.error).font(.caption).foregroundStyle(accent).padding(8).frame(maxWidth:.infinity) }
             if model.profile == nil {
                 Spacer()
                 if model.ready { VStack(spacing:14) { Image(systemName:"person.crop.circle.badge.plus").font(.system(size:46)).foregroundStyle(accent); Text("Escolha seu nome").font(.title2.bold()).foregroundStyle(ink); TextField("Seu apelido",text:$name).textFieldStyle(.roundedBorder).autocorrectionDisabled(); Button("Entrar no chat") { Task { await model.saveName(name) } }.buttonStyle(.borderedProminent).tint(accent).disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).count < 2 || model.busy) }.padding(28) }
@@ -917,16 +1089,64 @@ struct TeusChatView: View {
                         .onAppear { proxy.scrollTo("chat-bottom",anchor:.bottom) }
                         .onChange(of:model.messages.last?.id) { _ in withAnimation(.easeOut(duration:0.18)) { proxy.scrollTo("chat-bottom",anchor:.bottom) } }
                 }
-                if showEmoji { HStack { ForEach(["😀","😂","🔥","❤️","👍","😎","🙌"],id:\.self) { emoji in Button(emoji) { draft += emoji; showEmoji = false }.font(.title2) } }.padding(8).frame(maxWidth:.infinity).background(bubble) }
-                HStack(spacing:10) {
-                    Button { showEmoji.toggle() } label: { Image(systemName:"plus").font(.system(size:25,weight:.medium)).foregroundStyle(accent) }.accessibilityLabel("Emojis")
-                    TextField("Mensagem",text:$draft,axis:.vertical).lineLimit(1...4).padding(12).foregroundStyle(ink).background(bubble,in:RoundedRectangle(cornerRadius:24))
-                    Button { let text = draft; Task { if await model.send(text), draft == text { draft = "" } } } label: { Image(systemName:"paperplane.fill").font(.system(size:20,weight:.semibold)).foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(model.sending || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).opacity(draft.isEmpty ? 0.65 : 1).accessibilityLabel("Enviar mensagem")
-                }.padding(.horizontal,12).padding(.vertical,9).background(canvas)
+                if showEmoji { VStack(spacing:8) {
+                    PhotosPicker(selection:$selectedPhoto, matching:.images, photoLibrary:.shared()) { Label("Galeria de fotos",systemImage:"photo.on.rectangle").font(.system(size:14,weight:.semibold)).foregroundStyle(ink).frame(maxWidth:.infinity).padding(10) }.disabled(loadingPhoto || model.sending)
+                    HStack { ForEach(["😀","😂","🔥","❤️","👍","😎","🙌"],id:\.self) { emoji in Button(emoji) { draft += emoji; showEmoji = false }.font(.title2) } }.padding(8) }.frame(maxWidth:.infinity).background(bubble) }
+                if showStickers {
+                    LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:4),spacing:8) {
+                        ForEach(TCSticker.pack) { sticker in Button { Task { if await model.sendSticker(sticker.id) { showStickers = false } } } label: { sticker.art }.buttonStyle(.plain).disabled(model.sending) }
+                    }.padding(8).background(bubble)
+                }
+                if loadingPhoto {
+                    HStack { ProgressView().tint(accent); Text("Preparando foto…").foregroundStyle(ink); Spacer(); Button("Cancelar") { selectedPhoto = nil; loadingPhoto = false } .foregroundStyle(accent) }.padding(12).background(canvas)
+                } else if let data = photoDraft, let image = UIImage(data:data) {
+                    HStack(spacing:12) {
+                        Button { photoDraft = nil } label: { Image(systemName:"trash").font(.title3).foregroundStyle(accent) }.disabled(model.sending).accessibilityLabel("Cancelar foto")
+                        Button { photoPreview = TCPhotoPreview(image:image) } label: { Image(uiImage:image).resizable().scaledToFit().frame(width:66,height:66).clipShape(RoundedRectangle(cornerRadius:8)) }.buttonStyle(.plain)
+                        Text("Foto pronta").foregroundStyle(ink); Spacer()
+                        Button { Task { if await model.sendPhoto(data) { photoDraft = nil } } } label: { Image(systemName:"paperplane.fill").foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(model.sending).accessibilityLabel("Enviar foto")
+                    }.padding(12).background(canvas)
+                } else if voice.recording || voice.draft != nil {
+                    HStack(spacing:12) {
+                        Button { voice.cancel() } label: { Image(systemName:"trash").font(.title3).foregroundStyle(accent) }.disabled(model.sending).accessibilityLabel("Cancelar áudio")
+                        Image(systemName:voice.recording ? "mic.fill":"waveform").foregroundStyle(accent)
+                        Text(voice.recording ? "Gravando 0:\(String(format:"%02d",voice.seconds))" : "Áudio 0:\(String(format:"%02d",voice.duration))").foregroundStyle(ink).font(.system(.subheadline,design:.monospaced))
+                        Spacer()
+                        if voice.recording { Button { voice.finish() } label: { Image(systemName:"stop.fill").font(.title2).foregroundStyle(accent) }.accessibilityLabel("Parar gravação") }
+                        else { Button { if let data = voice.draft { Task { if await model.sendAudio(data,duration:voice.duration) { voice.cancel() } } } } label: { Image(systemName:"paperplane.fill").foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(model.sending).accessibilityLabel("Enviar áudio") }
+                    }.padding(12).background(canvas)
+                } else {
+                    HStack(spacing:10) {
+                        Button { showEmoji.toggle(); showStickers = false } label: { Image(systemName:"plus").font(.system(size:25,weight:.medium)).foregroundStyle(accent) }.accessibilityLabel("Galeria e emojis")
+                        Button { showStickers.toggle(); showEmoji = false } label: { Image(systemName:"face.smiling").font(.system(size:23)).foregroundStyle(accent) }.accessibilityLabel("Figurinhas")
+                        TextField("Mensagem",text:$draft,axis:.vertical).lineLimit(1...4).padding(12).foregroundStyle(ink).background(bubble,in:RoundedRectangle(cornerRadius:24))
+                        if draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                            Button { showEmoji = false; showStickers = false; Task { await voice.begin() } } label: { Image(systemName:"mic.fill").font(.system(size:20,weight:.semibold)).foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(voice.permissionPending || model.sending).accessibilityLabel("Gravar áudio")
+                        } else {
+                            Button { let text = draft; Task { if await model.send(text), draft == text { draft = "" } } } label: { Image(systemName:"paperplane.fill").font(.system(size:20,weight:.semibold)).foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(model.sending).accessibilityLabel("Enviar mensagem")
+                        }
+                    }.padding(.horizontal,12).padding(.vertical,9).background(canvas)
+                }
             }
         }.background(canvas.ignoresSafeArea()).preferredColorScheme(useLight ? .light:.dark)
             .task { await model.run(key:savedKey,device:UIDevice.current.identifierForVendor?.uuidString ?? "") }
-            .onDisappear { model.stop() }
+            .task(id:selectedPhoto) {
+                guard let item = selectedPhoto else { return }
+                loadingPhoto = true; showEmoji = false; showStickers = false
+                defer { if selectedPhoto == item { selectedPhoto = nil; loadingPhoto = false } }
+                do {
+                    guard let raw = try await item.loadTransferable(type:Data.self), raw.count <= 50_000_000 else { throw TCError(message:"Não foi possível abrir esta foto.") }
+                    let compressed = await Task.detached(priority:.userInitiated) { tcCompressPhoto(raw) }.value
+                    guard !Task.isCancelled, selectedPhoto == item else { return }
+                    guard let compressed else { throw TCError(message:"Não foi possível comprimir a foto.") }
+                    photoDraft = compressed
+                } catch { if !Task.isCancelled, selectedPhoto == item { model.error = error.localizedDescription } }
+            }
+            .sheet(item:$photoPreview) { preview in
+                ZStack(alignment:.topTrailing) { Color.black.ignoresSafeArea(); Image(uiImage:preview.image).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:.infinity); Button { photoPreview = nil } label: { Image(systemName:"xmark.circle.fill").font(.largeTitle).foregroundStyle(.white).padding(16) }.accessibilityLabel("Fechar foto") }
+            }
+            .onDisappear { voice.cancel(); voice.stopPlayback(); model.stop() }
+            .onChange(of:scenePhase) { phase in if phase == .background { if voice.recording || voice.permissionPending { voice.cancel() }; voice.stopPlayback() } }
             .alert("Meu perfil",isPresented:$showProfile) { TextField("Apelido",text:$name); Button("Salvar") { Task { await model.saveName(name) } }; Button("Cancelar",role:.cancel){} } message: { Text("Seu nome será visível para os participantes.") }
     }
     private func messageRow(_ m:TCMessage) -> some View {
@@ -937,7 +1157,22 @@ struct TeusChatView: View {
             if m.mine { Spacer(minLength:42) } else { Text(String(m.name.prefix(1)).uppercased()).font(.system(size:14,weight:.bold)).foregroundStyle(.white).frame(width:33,height:33).background(color.opacity(0.8),in:Circle()) }
             VStack(alignment:.leading,spacing:4) {
                 if !m.mine { HStack(spacing:4) { Text(m.name).font(.system(size:13,weight:.bold)).foregroundStyle(color); if m.is_admin == 1 { Image(systemName:"checkmark.seal.fill").font(.caption).foregroundStyle(accent) } } }
-                Text(m.body).font(.system(size:16)).foregroundStyle(m.mine ? .white:ink).textSelection(.enabled)
+                if m.kind == "sticker", let sticker = TCSticker.pack.first(where:{$0.id == m.sticker}) {
+                    sticker.art
+                } else if m.kind == "photo" {
+                    TCPhotoRow(message:m,model:model) { photoPreview = TCPhotoPreview(image:$0) }
+                } else if m.kind == "audio" {
+                    HStack(spacing:9) {
+                        Button { voice.play(m.id,model:model) } label: {
+                            if voice.loadingID == m.id { ProgressView().tint(.white).frame(width:36,height:36) }
+                            else { Image(systemName:voice.playingID == m.id ? "stop.fill":"play.fill").foregroundStyle(.white).frame(width:36,height:36).background(accent,in:Circle()) }
+                        }.disabled(m.audio_available != 1 || voice.recording).accessibilityLabel("Reproduzir áudio")
+                        Image(systemName:"waveform").font(.title2).foregroundStyle(m.mine ? .white:ink)
+                        Text(m.audio_available == 1 ? "0:\(String(format:"%02d",m.duration ?? 0))":"Indisponível").font(.caption).foregroundStyle(m.mine ? .white:ink)
+                    }
+                } else {
+                    Text(m.body).font(.system(size:16)).foregroundStyle(m.mine ? .white:ink).textSelection(.enabled)
+                }
                 HStack(spacing:4) { Spacer(minLength:8); Text(Date(timeIntervalSince1970:m.created/1000),style:.time).font(.system(size:10)).foregroundStyle(m.mine ? .white.opacity(0.65):.gray); if m.mine { Image(systemName:"checkmark").font(.system(size:10)).foregroundStyle(.white.opacity(0.65)).accessibilityLabel("Enviada") } }
             }.padding(.horizontal,12).padding(.vertical,8).frame(maxWidth:260,alignment:.leading).fixedSize(horizontal:false,vertical:true).background(m.mine ? Color(red:0.4,green:0.035,blue:0.065):bubble,in:RoundedRectangle(cornerRadius:14))
             if !m.mine { Spacer(minLength:35) }

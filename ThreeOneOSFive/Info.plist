@@ -105,5 +105,7 @@
 			</dict>
 		</dict>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Permitir a gravação de mensagens de voz no chat, quando você tocar no microfone.</string>
 </dict>
 </plist>
