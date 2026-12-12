@@ -26,31 +26,31 @@ struct ContentView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
-                HStack(spacing: 9) {
+                HStack(spacing: 6) {
                     Image(systemName: "key.fill")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                         .rotationEffect(.degrees(-45))
                         .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
                         .accessibilityHidden(true)
                     Text(licenseActiveUsers)
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Color.white)
                     Text("ATIVOS")
-                        .font(.system(size: 12, weight: .bold))
-                        .tracking(1.1)
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.7)
                         .foregroundStyle(Color(white: 0.72))
                 }
                 .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 15)
-                .frame(height: 34)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
                 .background(Capsule().fill(Color(white: 0.105)))
                 .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("topActiveUsersCounter")
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 7)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity)
             .background(Color.black)
         }
