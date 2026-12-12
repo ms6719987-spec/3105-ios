@@ -75,9 +75,9 @@ struct ContentView: View {
         .overlay(alignment: .bottomTrailing) {
             Button { showChat = true } label: {
                 Image(systemName: "bubble.left.and.bubble.right.fill")
-                    .font(.system(size: 35, weight: .semibold))
+                    .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 72, height: 72)
+                    .frame(width: 54, height: 54)
                     .background {
                         Circle().fill(LinearGradient(
                             colors: [Color(red: 1, green: 0.28, blue: 0.30), Color(red: 0.85, green: 0.12, blue: 0.16)],
