@@ -79,10 +79,7 @@ struct ContentView: View {
                     .foregroundStyle(.white)
                     .frame(width: 54, height: 54)
                     .background {
-                        Circle().fill(LinearGradient(
-                            colors: [Color(red: 1, green: 0.28, blue: 0.30), Color(red: 0.85, green: 0.12, blue: 0.16)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ))
+                        Circle().fill(Color(red: 1, green: 0, blue: 0))
                     }
                     .overlay { Circle().strokeBorder(.white.opacity(0.27), lineWidth: 1) }
                     .shadow(color: .red.opacity(0.30), radius: 7, x: 0, y: 3)
@@ -810,6 +807,7 @@ private struct TCPhotoPreview: Identifiable { let id = UUID(); let image: UIImag
 private struct TCAudio: Decodable { let audio: String }
 private struct TCProfileSaved: Decodable { let ok: Bool; let me: TCProfile }
 private struct TCOk: Decodable { let ok: Bool }
+private struct TCSent: Decodable { let ok: Bool; let message: TCMessage? }
 private struct TCFailure: Decodable { let error: String }
 private struct TCError: LocalizedError { let message: String; var errorDescription: String? { message } }
 
@@ -831,6 +829,8 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     private var socket: URLSessionWebSocketTask?
     private var listener: Task<Void, Never>?
     private var refreshOwner: UUID?
+    private var refreshPending = false
+    private var messageRevision = UUID()
     private var profileRevision = UUID()
     private var profileSaving = false
     private var generation = UUID()
@@ -898,14 +898,21 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     func refresh() async throws {
         let id = generation
         try checkCurrent(id)
-        guard refreshOwner == nil, !profileSaving else { return }
-        let revision = profileRevision
+        guard !profileSaving else { return }
+        if refreshOwner != nil { refreshPending = true; return }
         let owner = UUID(); refreshOwner = owner
         defer { if refreshOwner == owner { refreshOwner = nil } }
-        let s: TCSnapshot = try await request("state")
-        try checkCurrent(id)
-        guard revision == profileRevision, !profileSaving else { return }
-        messages = s.messages; pin = s.pin; online = s.online; profile = s.me; avatars = s.avatars ?? [:]; error = ""
+        repeat {
+            refreshPending = false
+            let revision = profileRevision
+            let msgRevision = messageRevision
+            let s: TCSnapshot = try await request("state")
+            try checkCurrent(id)
+            guard refreshOwner == owner, revision == profileRevision, !profileSaving else { return }
+            if msgRevision == messageRevision {
+                messages = s.messages; pin = s.pin; online = s.online; profile = s.me; avatars = s.avatars ?? [:]
+            } else { refreshPending = true }
+        } while refreshPending
     }
     @discardableResult func saveName(_ name: String, avatar: String? = nil) async -> Bool {
         guard ready, !stopped, !busy, !profileSaving else { error = "Aguarde a conexão do chat."; return false }
@@ -971,8 +978,27 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
         }
         let id = generation
         sending = true; defer { sending = false }
-        do { let _: TCOk = try await request("send",data:payload); if generation == id { try? await refresh() }; return true }
-        catch { if generation == id && !stopped { self.error = error.localizedDescription }; return false }
+        do {
+            let result: TCSent = try await request("send",data:payload)
+            guard result.ok else { return false }
+            if generation == id && !stopped {
+                if let message = result.message {
+                    messageRevision = UUID()
+                    if !messages.contains(where: { $0.id == message.id }) {
+                        messages.append(message)
+                        messages.sort { $0.id < $1.id }
+                        if messages.count > 80 { messages.removeFirst(messages.count - 80) }
+                    }
+                }
+                error = ""
+                // Acknowledge the send now; synchronize separately from the composer.
+                Task { [weak self] in
+                    guard let self, self.generation == id, !self.stopped else { return }
+                    try? await self.refresh()
+                }
+            }
+            return true
+        } catch { if generation == id && !stopped { self.error = error.localizedDescription }; return false }
     }
     func audio(_ id: Int) async throws -> Data {
         let clip: TCAudio = try await request("audio/\(id)")
@@ -1001,7 +1027,7 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     private func disconnect() { listener?.cancel(); listener = nil; socket?.cancel(with: .goingAway, reason: nil); socket = nil; connected = false }
     func stop() {
         generation = UUID(); stopped = true; disconnect()
-        token = ""; expiry = 0; credentials = [:]; ready = false; busy = false; refreshOwner = nil; profileSaving = false; profileRevision = UUID()
+        token = ""; expiry = 0; credentials = [:]; ready = false; busy = false; refreshOwner = nil; refreshPending = false; messageRevision = UUID(); profileSaving = false; profileRevision = UUID()
     }
 }
 
@@ -1169,7 +1195,7 @@ struct TeusChatView: View {
             Button { dismiss() } label: { Image(systemName:"chevron.left").font(.system(size:20,weight:.bold)).frame(width:36,height:44) }
             Image("LoginBrand").resizable().scaledToFill().frame(width:42,height:42).clipShape(Circle())
             VStack(alignment:.leading,spacing:3) {
-                Text("TROPA TEUS7X").font(.system(size:18,weight:.heavy,design:.rounded)).lineLimit(1)
+                Text("Teus7x Chat").font(.system(size:18,weight:.heavy,design:.rounded)).lineLimit(1)
                 HStack(spacing:5) { Circle().fill(model.connected ? Color.green : Color.gray).frame(width:7,height:7); Text("\(model.online) online").font(.caption).lineLimit(1) }
             }
             Spacer(minLength:4)
