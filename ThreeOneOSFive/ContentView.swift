@@ -52,25 +52,35 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 0) {
                 Spacer(minLength: 0)
-                Image(systemName: "person.2.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.red)
-                    .accessibilityHidden(true)
-                Text("USUÁRIOS ATIVOS")
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.78))
-                Text(licenseActiveUsers)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.red)
+                HStack(spacing: 9) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .rotationEffect(.degrees(-45))
+                        .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
+                        .accessibilityHidden(true)
+                    Text(licenseActiveUsers)
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                    Text("ATIVOS")
+                        .font(.system(size: 12, weight: .bold))
+                        .tracking(1.1)
+                        .foregroundStyle(Color(white: 0.72))
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 15)
+                .frame(height: 34)
+                .background(Capsule().fill(Color(white: 0.105)))
+                .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("topActiveUsersCounter")
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity)
             .background(Color.black)
-            .accessibilityIdentifier("topActiveUsersCounter")
         }
         .overlay(alignment: .bottomTrailing) {
             Button { showChat = true } label: {
