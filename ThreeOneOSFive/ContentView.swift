@@ -53,12 +53,6 @@ struct ContentView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 6) {
-                Button { showChat = true } label: {
-                    Image(systemName: "bubble.left.and.bubble.right.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.red)
-                        .padding(.vertical, 3)
-                }.buttonStyle(.plain).accessibilityLabel("Abrir chat global")
                 Spacer(minLength: 0)
                 Image(systemName: "person.2.fill")
                     .font(.system(size: 12, weight: .bold))
@@ -77,6 +71,26 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
             .background(Color.black)
             .accessibilityIdentifier("topActiveUsersCounter")
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Button { showChat = true } label: {
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                    .font(.system(size: 35, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 72, height: 72)
+                    .background {
+                        Circle().fill(LinearGradient(
+                            colors: [Color(red: 1, green: 0.28, blue: 0.30), Color(red: 0.85, green: 0.12, blue: 0.16)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ))
+                    }
+                    .overlay { Circle().strokeBorder(.white.opacity(0.27), lineWidth: 1) }
+                    .shadow(color: .red.opacity(0.30), radius: 7, x: 0, y: 3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Abrir chat global")
+            .padding(.trailing, 18)
+            .padding(.bottom, 24)
         }
         .tint(AppTheme.accent)
         .imageScale(.small)
@@ -350,6 +364,7 @@ private struct RoyalDashboardView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 20)
+                .padding(.bottom, 112)
             }
 
         }
@@ -781,16 +796,19 @@ import AVFoundation
 import PhotosUI
 import ImageIO
 
-private struct TCProfile: Decodable { let id: String; let name: String }
+private struct TCProfile: Decodable { let id: String; let name: String; let avatar: String?; let is_admin: Int? }
+private struct TCAdminUser: Decodable, Identifiable { let id: String; let name: String; let banned: Int; let muted_until: Double }
+private struct TCAdminUsers: Decodable { let users: [TCAdminUser] }
 private struct TCSession: Decodable { let token: String; let expires: Double; let me: TCProfile? }
 private struct TCMessage: Decodable, Identifiable {
     let id: Int; let author: String; let name: String; let body: String; let created: Double; let is_admin: Int; let mine: Bool
     let kind: String?; let sticker: String?; let duration: Int?; let audio_available: Int?; let photo_available: Int?
 }
-private struct TCSnapshot: Decodable { let messages: [TCMessage]; let pin: String; let online: Int; let me: TCProfile? }
+private struct TCSnapshot: Decodable { let messages: [TCMessage]; let pin: String; let online: Int; let me: TCProfile?; let avatars: [String:String]? }
 private struct TCPhoto: Decodable { let photo: String }
 private struct TCPhotoPreview: Identifiable { let id = UUID(); let image: UIImage }
 private struct TCAudio: Decodable { let audio: String }
+private struct TCProfileSaved: Decodable { let ok: Bool; let me: TCProfile }
 private struct TCOk: Decodable { let ok: Bool }
 private struct TCFailure: Decodable { let error: String }
 private struct TCError: LocalizedError { let message: String; var errorDescription: String? { message } }
@@ -802,6 +820,7 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     @Published var pin = ""
     @Published var online = 0
     @Published var profile: TCProfile?
+    @Published var avatars: [String:String] = [:]
     @Published var connected = false
     @Published var busy = false
     @Published var sending = false
@@ -811,8 +830,11 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     private var expiry: Double = 0
     private var socket: URLSessionWebSocketTask?
     private var listener: Task<Void, Never>?
-    private var refreshBusy = false
-    private var stopped = false
+    private var refreshOwner: UUID?
+    private var profileRevision = UUID()
+    private var profileSaving = false
+    private var generation = UUID()
+    private var stopped = true
     private var credentials: [String:String] = [:]
 
     private func request<T: Decodable>(_ path: String, data: [String:String]? = nil, authenticated: Bool = true) async throws -> T {
@@ -825,37 +847,102 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
         }
         return try JSONDecoder().decode(T.self, from: bytes)
     }
-    private func authenticate() async throws {
-        let s: TCSession = try await request("session", data: credentials, authenticated: false)
-        token = s.token; expiry = s.expires; profile = s.me; ready = true
+    private func checkCurrent(_ id: UUID) throws {
+        guard !Task.isCancelled, !stopped, generation == id else { throw CancellationError() }
     }
+    private func authenticate() async throws {
+        let id = generation
+        try checkCurrent(id)
+        let revision = profileRevision
+        let s: TCSession = try await request("session", data: credentials, authenticated: false)
+        try checkCurrent(id)
+        token = s.token; expiry = s.expires; if revision == profileRevision && !profileSaving { profile = s.me }; ready = true
+    }
+    // A foreground session owns its socket and asynchronous updates. A stale
+    // task must never close or overwrite a newer connection after resuming.
     func run(key: String, device: String) async {
+        stop()
+        let id = generation
         stopped = false; credentials = ["key":key,"device":device]; busy = true; error = ""
-        defer { stop(); busy = false }
+        defer { if generation == id { stop() } }
         guard !key.isEmpty, !device.isEmpty else { error = "Entre com uma Key válida antes de abrir o chat."; return }
-        while !Task.isCancelled && !stopped {
+        var nextRefresh = Date.distantPast
+        while !Task.isCancelled && !stopped && generation == id {
             do {
                 if token.isEmpty || expiry - Date().timeIntervalSince1970 * 1000 < 60000 {
                     disconnect(); try await authenticate()
+                    nextRefresh = .distantPast
                 }
+                try checkCurrent(id)
                 busy = false
-                if profile != nil { if socket == nil { connect() }; try await refresh() }
-                try await Task.sleep(nanoseconds: 25_000_000_000)
+                if profile != nil {
+                    if socket == nil {
+                        connect()
+                        nextRefresh = .distantPast
+                    }
+                    if Date() >= nextRefresh {
+                        try await refresh()
+                        nextRefresh = Date().addingTimeInterval(25)
+                    }
+                }
+                // Check the socket more often, without increasing HTTP polling.
+                try await Task.sleep(nanoseconds: 3_000_000_000)
             } catch is CancellationError { return }
-            catch { self.error = error.localizedDescription; busy = false; connected = false; disconnect(); token = ""; try? await Task.sleep(nanoseconds: 10_000_000_000) }
+            catch {
+                guard !Task.isCancelled, generation == id, !stopped else { return }
+                self.error = error.localizedDescription; busy = false; disconnect(); token = ""; ready = false
+                do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+            }
         }
     }
     func refresh() async throws {
-        guard !refreshBusy, !stopped else { return }
-        refreshBusy = true; defer { refreshBusy = false }
+        let id = generation
+        try checkCurrent(id)
+        guard refreshOwner == nil, !profileSaving else { return }
+        let revision = profileRevision
+        let owner = UUID(); refreshOwner = owner
+        defer { if refreshOwner == owner { refreshOwner = nil } }
         let s: TCSnapshot = try await request("state")
-        guard !stopped else { return }
-        messages = s.messages; pin = s.pin; online = s.online; profile = s.me; error = ""
+        try checkCurrent(id)
+        guard revision == profileRevision, !profileSaving else { return }
+        messages = s.messages; pin = s.pin; online = s.online; profile = s.me; avatars = s.avatars ?? [:]; error = ""
     }
-    func saveName(_ name: String) async {
-        guard !busy else { return }; busy = true; defer { busy = false }
-        do { let _: TCOk = try await request("profile",data:["name":name]); try await authenticate(); disconnect(); connect(); try await refresh() }
+    @discardableResult func saveName(_ name: String, avatar: String? = nil) async -> Bool {
+        guard ready, !stopped, !busy, !profileSaving else { error = "Aguarde a conexão do chat."; return false }
+        let id = generation
+        profileSaving = true; busy = true; profileRevision = UUID()
+        defer { if generation == id { profileSaving = false; busy = false } }
+        do {
+            var payload = ["name":name]
+            if let avatar { payload["avatar"] = avatar }
+            let result: TCProfileSaved = try await request("profile",data:payload)
+            try checkCurrent(id)
+            profile = result.me
+            avatars[result.me.id] = result.me.avatar
+            profileRevision = UUID(); profileSaving = false; refreshOwner = nil
+            if socket == nil { connect() }
+            try? await refresh()
+            return true
+        } catch { if generation == id && !stopped { self.error = error.localizedDescription }; return false }
+    }
+    var isAdmin: Bool { ready && profile?.is_admin == 1 }
+    @Published var adminUsers: [TCAdminUser] = []
+    func loadAdminUsers() async {
+        guard isAdmin else { adminUsers = []; return }
+        do { let result: TCAdminUsers = try await request("app-admin/users"); if isAdmin { adminUsers = result.users } }
         catch { self.error = error.localizedDescription }
+    }
+    @discardableResult func adminAction(_ action: String, _ payload: [String:String]) async -> Bool {
+        guard isAdmin, !sending else { return false }
+        let id = generation
+        sending = true; defer { sending = false }
+        do {
+            let _: TCOk = try await request("app-admin/" + action, data:payload)
+            try checkCurrent(id)
+            try? await refresh()
+            await loadAdminUsers()
+            return true
+        } catch { if generation == id { self.error = error.localizedDescription }; return false }
     }
     func send(_ text: String) async -> Bool {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
@@ -879,9 +966,13 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     }
     private func sendPayload(_ payload: [String:String]) async -> Bool {
         guard !sending else { return false }
+        guard ready, !stopped, !token.isEmpty, expiry > Date().timeIntervalSince1970 * 1000 else {
+            error = "Reconectando ao chat. Tente enviar novamente em instantes."; return false
+        }
+        let id = generation
         sending = true; defer { sending = false }
-        do { let _: TCOk = try await request("send",data:payload); try? await refresh(); return true }
-        catch { self.error = error.localizedDescription; return false }
+        do { let _: TCOk = try await request("send",data:payload); if generation == id { try? await refresh() }; return true }
+        catch { if generation == id && !stopped { self.error = error.localizedDescription }; return false }
     }
     func audio(_ id: Int) async throws -> Data {
         let clip: TCAudio = try await request("audio/\(id)")
@@ -898,12 +989,20 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
         listener = Task { [weak self] in
             while !Task.isCancelled {
                 do { _ = try await ws.receive(); guard let self, self.socket === ws, !self.stopped else { return }; self.connected = true; try await self.refresh() }
-                catch { guard let self, self.socket === ws else { return }; self.socket = nil; self.connected = false; return }
+                catch {
+                    guard let self, self.socket === ws else { return }
+                    ws.cancel(with: .goingAway, reason: nil)
+                    self.socket = nil; self.listener = nil; self.connected = false
+                    return
+                }
             }
         }
     }
     private func disconnect() { listener?.cancel(); listener = nil; socket?.cancel(with: .goingAway, reason: nil); socket = nil; connected = false }
-    func stop() { stopped = true; disconnect(); token = ""; credentials = [:]; ready = false }
+    func stop() {
+        generation = UUID(); stopped = true; disconnect()
+        token = ""; expiry = 0; credentials = [:]; ready = false; busy = false; refreshOwner = nil; profileSaving = false; profileRevision = UUID()
+    }
 }
 
 private struct TCSticker: Identifiable {
@@ -1003,14 +1102,14 @@ private struct TCSticker: Identifiable {
     }
 }
 
-private func tcCompressPhoto(_ bytes: Data) -> Data? {
+private func tcCompressPhoto(_ bytes: Data, avatar: Bool = false) -> Data? {
     guard let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache:false] as CFDictionary) else { return nil }
-    for size in [1200, 900, 640, 480] {
+    for size in (avatar ? [256, 192, 128, 96] : [1200, 900, 640, 480]) {
         let options: [CFString:Any] = [kCGImageSourceCreateThumbnailFromImageAlways:true, kCGImageSourceCreateThumbnailWithTransform:true, kCGImageSourceThumbnailMaxPixelSize:size, kCGImageSourceShouldCacheImmediately:true]
         guard let cg = CGImageSourceCreateThumbnailAtIndex(source,0,options as CFDictionary) else { continue }
         let image = UIImage(cgImage:cg)
         for quality: CGFloat in [0.8, 0.6, 0.4] {
-            if let data = image.jpegData(compressionQuality:quality), data.count <= 240000 { return data }
+            if let data = image.jpegData(compressionQuality:quality), data.count <= (avatar ? 12000 : 240000) { return data }
         }
     }
     return nil
@@ -1047,6 +1146,13 @@ struct TeusChatView: View {
     @State private var draft = ""
     @State private var name = ""
     @State private var showProfile = false
+    @State private var showAdmin = false
+    @State private var adminPin = ""
+    @State private var adminNotice = ""
+    @State private var confirmClear = false
+    @State private var avatarSelection: PhotosPickerItem?
+    @State private var avatarDraft: String?
+    @State private var loadingAvatar = false
     @State private var showEmoji = false
     @State private var showStickers = false
     @State private var selectedPhoto: PhotosPickerItem?
@@ -1067,8 +1173,11 @@ struct TeusChatView: View {
                 HStack(spacing:5) { Circle().fill(model.connected ? Color.green : Color.gray).frame(width:7,height:7); Text("\(model.online) online").font(.caption).lineLimit(1) }
             }
             Spacer(minLength:4)
+            if model.isAdmin {
+                Button { adminPin = model.pin; showAdmin = true } label: { Image(systemName:"checkmark.shield.fill").font(.system(size:22)).foregroundStyle(.white) }.accessibilityLabel("Painel ADMIN")
+            }
             Button { useLight.toggle() } label: { Image(systemName:useLight ? "moon.fill":"sun.max.fill").font(.system(size:21)) }.accessibilityLabel("Alternar tema")
-            Button { name = model.profile?.name ?? ""; showProfile = true } label: { Image(systemName:"person.crop.circle").font(.system(size:23)) }.accessibilityLabel("Meu perfil")
+            Button { name = model.profile?.name ?? ""; avatarDraft = nil; avatarSelection = nil; showProfile = true } label: { avatarView(model.profile?.avatar, name:model.profile?.name ?? "", color:accent, size:34) }.accessibilityLabel("Meu perfil")
         }.foregroundStyle(.white).padding(.horizontal,12).padding(.vertical,10).background(Color(red:0.35,green:0.025,blue:0.045))
     }
     var body: some View {
@@ -1129,7 +1238,10 @@ struct TeusChatView: View {
                 }
             }
         }.background(canvas.ignoresSafeArea()).preferredColorScheme(useLight ? .light:.dark)
-            .task { await model.run(key:savedKey,device:UIDevice.current.identifierForVendor?.uuidString ?? "") }
+            .task(id: scenePhase == .active) {
+                guard scenePhase == .active else { return }
+                await model.run(key:savedKey,device:UIDevice.current.identifierForVendor?.uuidString ?? "")
+            }
             .task(id:selectedPhoto) {
                 guard let item = selectedPhoto else { return }
                 loadingPhoto = true; showEmoji = false; showStickers = false
@@ -1146,17 +1258,66 @@ struct TeusChatView: View {
                 ZStack(alignment:.topTrailing) { Color.black.ignoresSafeArea(); Image(uiImage:preview.image).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:.infinity); Button { photoPreview = nil } label: { Image(systemName:"xmark.circle.fill").font(.largeTitle).foregroundStyle(.white).padding(16) }.accessibilityLabel("Fechar foto") }
             }
             .onDisappear { voice.cancel(); voice.stopPlayback(); model.stop() }
-            .onChange(of:scenePhase) { phase in if phase == .background { if voice.recording || voice.permissionPending { voice.cancel() }; voice.stopPlayback() } }
-            .alert("Meu perfil",isPresented:$showProfile) { TextField("Apelido",text:$name); Button("Salvar") { Task { await model.saveName(name) } }; Button("Cancelar",role:.cancel){} } message: { Text("Seu nome será visível para os participantes.") }
+            .onChange(of:scenePhase) { phase in
+                if phase != .active { model.stop() }
+                if phase == .background {
+                    if voice.recording || voice.permissionPending { voice.cancel() }
+                    voice.stopPlayback()
+                }
+            }
+            .sheet(isPresented:$showAdmin) {
+                TCAdminPanel(model:model, pin:$adminPin, notice:$adminNotice, confirmClear:$confirmClear)
+                    .preferredColorScheme(useLight ? .light:.dark)
+            }
+            .sheet(isPresented:$showProfile) {
+                NavigationStack {
+                    VStack(spacing:18) {
+                        avatarView(avatarDraft ?? model.profile?.avatar, name:name, color:accent, size:100)
+                        PhotosPicker(selection:$avatarSelection, matching:.images, photoLibrary:.shared()) {
+                            Label("Alterar foto",systemImage:"photo.on.rectangle")
+                        }.disabled(loadingAvatar || model.busy)
+                        Button("Remover foto",role:.destructive) { avatarSelection = nil; avatarDraft = ""; loadingAvatar = false }.disabled(model.busy)
+                        TextField("Nome de usuário",text:$name).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+                        if loadingAvatar || model.busy { ProgressView() }
+                        if !model.error.isEmpty { Text(model.error).font(.caption).foregroundStyle(accent) }
+                        Button("Salvar alterações") { Task { if await model.saveName(name,avatar:avatarDraft) { showProfile = false } } }.buttonStyle(.borderedProminent).tint(accent).disabled(loadingAvatar || model.busy || !model.ready || name.trimmingCharacters(in:.whitespacesAndNewlines).count < 2)
+                        Spacer()
+                    }.padding(24).navigationTitle("Meu perfil").navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Cancelar") { showProfile = false }.disabled(model.busy) } }
+                        .task(id:avatarSelection) {
+                            guard let item = avatarSelection else { return }
+                            loadingAvatar = true
+                            defer { if avatarSelection == item { loadingAvatar = false } }
+                            do {
+                                guard let raw = try await item.loadTransferable(type:Data.self), raw.count <= 50_000_000 else { throw TCError(message:"Não foi possível abrir a foto.") }
+                                let data = await Task.detached(priority:.userInitiated) { tcCompressPhoto(raw,avatar:true) }.value
+                                guard !Task.isCancelled, avatarSelection == item else { return }
+                                guard let data else { throw TCError(message:"Não foi possível comprimir a foto.") }
+                                avatarDraft = data.base64EncodedString()
+                            } catch { if !Task.isCancelled, avatarSelection == item { model.error = error.localizedDescription } }
+                        }
+                }.preferredColorScheme(useLight ? .light:.dark)
+            }
+    }
+    private func avatarView(_ encoded: String?, name: String, color: Color, size: CGFloat) -> some View {
+        Group {
+            if let encoded, let bytes = Data(base64Encoded:encoded), let image = UIImage(data:bytes) {
+                Image(uiImage:image).resizable().scaledToFill()
+            } else if name.isEmpty {
+                Image(systemName:"person.crop.circle").resizable().scaledToFit().foregroundStyle(.white)
+            } else {
+                Text(String(name.prefix(1)).uppercased()).font(.system(size:size*0.42,weight:.bold)).foregroundStyle(.white)
+            }
+        }.frame(width:size,height:size).background(color.opacity(0.8),in:Circle()).clipShape(Circle())
     }
     private func messageRow(_ m:TCMessage) -> some View {
         let palette:[Color] = [.cyan,.pink,.purple,.green,.orange,.blue]
         let index = m.author.utf8.reduce(0) { ($0+Int($1)) % 6 }
         let color = m.is_admin == 1 ? accent : palette[index]
         return HStack(alignment:.bottom,spacing:8) {
-            if m.mine { Spacer(minLength:42) } else { Text(String(m.name.prefix(1)).uppercased()).font(.system(size:14,weight:.bold)).foregroundStyle(.white).frame(width:33,height:33).background(color.opacity(0.8),in:Circle()) }
+            if m.mine { Spacer(minLength:42) } else { avatarView(model.avatars[m.author], name:m.name, color:color, size:33) }
             VStack(alignment:.leading,spacing:4) {
-                if !m.mine { HStack(spacing:4) { Text(m.name).font(.system(size:13,weight:.bold)).foregroundStyle(color); if m.is_admin == 1 { Image(systemName:"checkmark.seal.fill").font(.caption).foregroundStyle(accent) } } }
+                if !m.mine || m.is_admin == 1 { HStack(spacing:4) { Text(m.name).font(.system(size:13,weight:.bold)).foregroundStyle(color); if m.is_admin == 1 { Image(systemName:"checkmark.seal.fill").font(.caption).foregroundStyle(accent); Text("ADMIN").font(.system(size:10,weight:.bold)).foregroundStyle(accent) } } }
                 if m.kind == "sticker", let sticker = TCSticker.pack.first(where:{$0.id == m.sticker}) {
                     sticker.art
                 } else if m.kind == "photo" {
@@ -1176,6 +1337,57 @@ struct TeusChatView: View {
                 HStack(spacing:4) { Spacer(minLength:8); Text(Date(timeIntervalSince1970:m.created/1000),style:.time).font(.system(size:10)).foregroundStyle(m.mine ? .white.opacity(0.65):.gray); if m.mine { Image(systemName:"checkmark").font(.system(size:10)).foregroundStyle(.white.opacity(0.65)).accessibilityLabel("Enviada") } }
             }.padding(.horizontal,12).padding(.vertical,8).frame(maxWidth:260,alignment:.leading).fixedSize(horizontal:false,vertical:true).background(m.mine ? Color(red:0.4,green:0.035,blue:0.065):bubble,in:RoundedRectangle(cornerRadius:14))
             if !m.mine { Spacer(minLength:35) }
+        }.contextMenu {
+            if model.isAdmin {
+                Button(role:.destructive) { Task { await model.adminAction("delete", ["id":String(m.id)]) } } label: { Label("Excluir mensagem",systemImage:"trash") }
+            }
         }
+    }
+}
+
+private struct TCAdminPanel: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var model: TCModel
+    @Binding var pin: String
+    @Binding var notice: String
+    @Binding var confirmClear: Bool
+    var body: some View {
+        NavigationStack {
+            List {
+                if model.isAdmin {
+                    Section("Aviso fixado") {
+                        TextField("Aviso",text:$pin,axis:.vertical)
+                        Button("Fixar aviso") { Task { await model.adminAction("pin",["text":pin]) } }
+                        Button("Remover aviso") { Task { if await model.adminAction("pin",["text":""]) { pin = "" } } }
+                    }
+                    Section("Mensagem oficial") {
+                        TextField("Mensagem do ADMIN",text:$notice,axis:.vertical)
+                        Button("Enviar como ADMIN") { Task { if await model.adminAction("send",["text":notice]) { notice = "" } } }.disabled(notice.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    }
+                    Section("Usuários") {
+                        Button("Atualizar usuários") { Task { await model.loadAdminUsers() } }
+                        ForEach(model.adminUsers) { user in
+                            VStack(alignment:.leading,spacing:8) {
+                                Text(user.name).font(.headline)
+                                Text(user.banned == 1 ? "Banido" : user.muted_until > Date().timeIntervalSince1970*1000 ? "Silenciado" : "Liberado").font(.caption).foregroundStyle(.secondary)
+                                HStack {
+                                    Button(user.banned == 1 ? "Desbanir":"Banir",role:user.banned == 1 ? nil:.destructive) { Task { await model.adminAction("moderate",["id":user.id,"action":user.banned == 1 ? "unban":"ban"]) } }.buttonStyle(.borderless)
+                                    Spacer()
+                                    Button(user.muted_until > Date().timeIntervalSince1970*1000 ? "Reativar":"Silenciar 1h") { Task { await model.adminAction("moderate",["id":user.id,"action":user.muted_until > Date().timeIntervalSince1970*1000 ? "unmute":"mute"]) } }.buttonStyle(.borderless)
+                                }
+                            }
+                        }
+                    }
+                    Section { Button("Limpar chat",role:.destructive) { confirmClear = true } }
+                } else { Text("Acesso restrito ao ADMIN.") }
+                if !model.error.isEmpty { Text(model.error).foregroundStyle(.red).font(.caption) }
+            }.disabled(model.sending).navigationTitle("Painel ADMIN").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Fechar") { dismiss() } } }
+                .task { await model.loadAdminUsers() }
+                .alert("Limpar todas as mensagens?",isPresented:$confirmClear) {
+                    Button("Cancelar",role:.cancel) {}
+                    Button("Limpar",role:.destructive) { Task { await model.adminAction("clear",["confirm":"LIMPAR"]) } }
+                } message: { Text("Esta ação apaga o histórico e as mídias das mensagens para todos. Os perfis e o aviso fixado são preservados.") }
+        }.tint(.red)
     }
 }
