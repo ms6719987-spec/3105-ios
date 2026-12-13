@@ -23,9 +23,10 @@ struct ThreeOneOSFiveApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LicenseGateCloudflare {
-            AuthorizedLibraryView {
-            ContentView()
+            PreLicenseHomeView {
+                LicenseGateCloudflare {
+                    AuthorizedLibraryView {
+                        ContentView()
                 .environmentObject(appState)
                 .environmentObject(patchDraftCoordinator)
                 .environmentObject(fileOperationCoordinator)
@@ -46,7 +47,32 @@ struct ThreeOneOSFiveApp: App {
             .onOpenURL { url in
                 patchDraftCoordinator.presentImport(url)
             }
+                    }
+                }
             }
+        }
+    }
+}
+
+private struct PreLicenseHomeView<AuthorizedContent: View>: View {
+    @State private var enteredExternal = false
+    let authorizedContent: () -> AuthorizedContent
+
+    init(@ViewBuilder authorizedContent: @escaping () -> AuthorizedContent) {
+        self.authorizedContent = authorizedContent
+    }
+
+    var body: some View {
+        Group {
+            if enteredExternal {
+                authorizedContent()
+            } else {
+                ChatGPTHomeView { command in
+                    if command.trimmingCharacters(in: .whitespacesAndNewlines)
+                        .caseInsensitiveCompare("external") == .orderedSame {
+                        withAnimation(.easeInOut(duration: 0.2)) { enteredExternal = true }
+                    }
+                }
             }
         }
     }

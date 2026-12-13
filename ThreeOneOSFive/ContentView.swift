@@ -12,7 +12,6 @@ struct ContentView: View {
     private var developerModeEnabled = true
     @State private var tabNavigation: AppTabNavigationState
     @State private var showChat = false
-    @State private var showExternalDashboard = false
     @State private var showSettings = false
     @State private var showLogs = false
 
@@ -46,73 +45,59 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if showExternalDashboard {
-                Group {
-                    if horizontalSizeClass == .regular {
-                        regularLayout
-                    } else {
-                        compactLayout
-                    }
-                }
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    HStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        HStack(spacing: 6) {
-                            Image(systemName: "key.fill")
-                                .font(.system(size: 12, weight: .bold))
-                                .rotationEffect(.degrees(-45))
-                                .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
-                                .accessibilityHidden(true)
-                            Text(licenseActiveUsers)
-                                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white)
-                            Text("ATIVOS")
-                                .font(.system(size: 10, weight: .bold))
-                                .tracking(0.7)
-                                .foregroundStyle(Color(white: 0.72))
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 10)
-                        .frame(height: 26)
-                        .background(Capsule().fill(Color(white: 0.105)))
-                        .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("topActiveUsersCounter")
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 4)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.black)
-                }
-                .overlay(alignment: .topLeading) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            showExternalDashboard = false
-                        }
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 38, height: 38)
-                            .background(Color.black.opacity(0.78), in: Circle())
-                            .overlay { Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1) }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Voltar para a tela inicial")
-                    .padding(.leading, 14)
-                    .padding(.top, 44)
-                }
+            if horizontalSizeClass == .regular {
+                regularLayout
             } else {
-                ChatGPTHomeView { message in
-                    let command = message.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if command.caseInsensitiveCompare("external") == .orderedSame {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            showExternalDashboard = true
-                        }
-                    }
-                }
+                compactLayout
             }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .rotationEffect(.degrees(-45))
+                        .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
+                        .accessibilityHidden(true)
+                    Text(licenseActiveUsers)
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                    Text("ATIVOS")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.7)
+                        .foregroundStyle(Color(white: 0.72))
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(Capsule().fill(Color(white: 0.105)))
+                .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("topActiveUsersCounter")
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .background(Color.black)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Button { showChat = true } label: {
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 54, height: 54)
+                    .background {
+                        Circle().fill(Color(red: 1, green: 0, blue: 0))
+                    }
+                    .overlay { Circle().strokeBorder(.white.opacity(0.27), lineWidth: 1) }
+                    .shadow(color: .red.opacity(0.30), radius: 7, x: 0, y: 3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Abrir chat global")
+            .padding(.trailing, 18)
+            .padding(.bottom, 24)
         }
         .tint(AppTheme.accent)
         .imageScale(.small)
@@ -215,138 +200,6 @@ struct ContentView: View {
 
     private func openLogs() {
         showLogs = true
-    }
-}
-
-
-private struct ChatGPTHomeView: View {
-    let onSubmit: (String) -> Void
-
-    @State private var draft = ""
-    @FocusState private var inputFocused: Bool
-
-    private let suggestions: [(String, String, String)] = [
-        ("folder", "Explorar", "arquivos"),
-        ("cube", "Organizar", "projetos"),
-        ("paintpalette", "Personalizar", "interface"),
-        ("questionmark.circle", "Ajuda e", "suporte")
-    ]
-
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                header
-                Spacer(minLength: 28)
-
-                VStack(spacing: 28) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 66, weight: .regular))
-                        .foregroundStyle(.white)
-
-                    Text("Como posso ajudar?")
-                        .font(.system(size: 29, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(suggestions, id: \.0) { item in
-                            Button {
-                                draft = "\(item.1) \(item.2)"
-                                inputFocused = true
-                            } label: {
-                                HStack(spacing: 13) {
-                                    Image(systemName: item.0)
-                                        .font(.system(size: 23, weight: .regular))
-                                        .frame(width: 30)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.1)
-                                        Text(item.2)
-                                    }
-                                    .font(.system(size: 15, weight: .medium))
-                                    Spacer(minLength: 0)
-                                }
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 14)
-                                .frame(maxWidth: .infinity, minHeight: 78)
-                                .background(Color(white: 0.075), in: RoundedRectangle(cornerRadius: 22))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 22)
-                                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 1)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-                .padding(.horizontal, 22)
-
-                Spacer(minLength: 30)
-
-                composer
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-
-    private var header: some View {
-        HStack {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 24, weight: .medium))
-                .frame(width: 42, height: 44, alignment: .leading)
-            Spacer()
-            Image(systemName: "square.and.pencil")
-                .font(.system(size: 23, weight: .medium))
-                .frame(width: 42, height: 44, alignment: .trailing)
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
-    }
-
-    private var composer: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "plus")
-                .font(.system(size: 23, weight: .medium))
-                .foregroundStyle(.white)
-            TextField("Pergunte alguma coisa", text: $draft, axis: .vertical)
-                .font(.system(size: 16))
-                .foregroundStyle(.white)
-                .tint(.white)
-                .lineLimit(1...4)
-                .focused($inputFocused)
-                .submitLabel(.send)
-                .onSubmit(send)
-                .accessibilityIdentifier("homeCommandField")
-            Image(systemName: "waveform")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(.white)
-            Button(action: send) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 42, height: 42)
-                    .background(Color.white, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Enviar")
-        }
-        .padding(.leading, 18)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
-        .background(Color(white: 0.085), in: Capsule())
-        .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
-    }
-
-    private func send() {
-        let message = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !message.isEmpty else { return }
-        onSubmit(message)
-        draft = ""
-        inputFocused = false
     }
 }
 
@@ -1572,5 +1425,194 @@ private struct TCAdminPanel: View {
                     Button("Limpar",role:.destructive) { Task { await model.adminAction("clear",["confirm":"LIMPAR"]) } }
                 } message: { Text("Esta ação apaga o histórico e as mídias das mensagens para todos. Os perfis e o aviso fixado são preservados.") }
         }.tint(.red)
+    }
+}
+
+
+// MARK: - ChatGPT-style entry screen shown before the license gate
+struct ChatGPTHomeView: View {
+    let onSubmit: (String) -> Void
+    @State private var selectedTab = 0
+    @State private var draft = ""
+    @State private var sentMessages: [String] = []
+    @State private var showMenu = false
+    @State private var showAttachmentOptions = false
+    @FocusState private var inputFocused: Bool
+
+    private let background = Color(red: 0.055, green: 0.055, blue: 0.055)
+    private let panel = Color(red: 0.12, green: 0.12, blue: 0.12)
+    private let suggestions: [(String, String, String)] = [
+        ("folder", "Explorar arquivos", "Encontre arquivos e pastas"),
+        ("square.grid.2x2", "Organizar projetos", "Acesse seus projetos"),
+        ("paintpalette", "Personalizar", "Ajuste a interface"),
+        ("questionmark.circle", "Ajuda e suporte", "Veja opções de ajuda")
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Group {
+                if selectedTab == 0 { chatContent }
+                else if selectedTab == 1 { exploreContent }
+                else { libraryContent }
+            }
+            bottomBar
+        }
+        .background(background.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .confirmationDialog("Adicionar", isPresented: $showAttachmentOptions, titleVisibility: .visible) {
+            Button("Enviar imagem") { draft = "Analise esta imagem: "; inputFocused = true }
+            Button("Enviar arquivo") { draft = "Quero analisar um arquivo: "; inputFocused = true }
+            Button("Cancelar", role: .cancel) {}
+        }
+        .confirmationDialog("Menu", isPresented: $showMenu, titleVisibility: .visible) {
+            Button("Nova conversa") { newChat() }
+            Button("Explorar") { selectedTab = 1 }
+            Button("Biblioteca") { selectedTab = 2 }
+            Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Button { showMenu = true } label: {
+                Image(systemName: "line.3.horizontal").font(.system(size: 21, weight: .medium))
+                    .frame(width: 42, height: 42)
+            }.accessibilityLabel("Abrir menu")
+            Spacer()
+            Text(selectedTab == 0 ? "ChatGPT" : selectedTab == 1 ? "Explorar" : "Biblioteca")
+                .font(.system(size: 17, weight: .semibold))
+            Spacer()
+            Button { newChat() } label: {
+                Image(systemName: "square.and.pencil").font(.system(size: 20, weight: .medium))
+                    .frame(width: 42, height: 42)
+            }.accessibilityLabel("Nova conversa")
+        }
+        .foregroundStyle(.white).padding(.horizontal, 14).padding(.top, 5).padding(.bottom, 8)
+    }
+
+    private var chatContent: some View {
+        VStack(spacing: 0) {
+            if sentMessages.isEmpty {
+                Spacer()
+                VStack(spacing: 18) {
+                    Image(systemName: "sparkle").font(.system(size: 42, weight: .regular)).foregroundStyle(.white)
+                    Text("Como posso ajudar?").font(.system(size: 27, weight: .semibold)).foregroundStyle(.white)
+                }
+                Spacer()
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .trailing, spacing: 14) {
+                        ForEach(Array(sentMessages.enumerated()), id: \\.offset) { item in
+                            Text(item.element).font(.system(size: 16)).foregroundStyle(.white)
+                                .padding(.horizontal, 16).padding(.vertical, 11)
+                                .background(panel, in: RoundedRectangle(cornerRadius: 20))
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    }.padding(16)
+                }
+            }
+            composer.padding(.horizontal, 14).padding(.bottom, 12)
+        }
+    }
+
+    private var exploreContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Explore suas opções").font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
+                ForEach(suggestions, id: \\.0) { item in
+                    Button {
+                        selectedTab = 0
+                        draft = "\\(item.1): "
+                        inputFocused = true
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: item.0).font(.system(size: 21)).frame(width: 34)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.1).font(.system(size: 16, weight: .semibold))
+                                Text(item.2).font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                        }.foregroundStyle(.white).padding(16).background(panel, in: RoundedRectangle(cornerRadius: 16))
+                    }.buttonStyle(.plain)
+                }
+            }.padding(18)
+        }
+    }
+
+    private var libraryContent: some View {
+        Group {
+            if sentMessages.isEmpty {
+                VStack(spacing: 12) {
+                    Spacer()
+                    Image(systemName: "books.vertical").font(.system(size: 38)).foregroundStyle(.white.opacity(0.8))
+                    Text("Sua biblioteca está vazia").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                    Text("As mensagens enviadas nesta sessão aparecerão aqui.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                    Spacer()
+                }.padding(24)
+            } else {
+                List {
+                    ForEach(Array(sentMessages.enumerated()), id: \\.offset) { item in
+                        Text(item.element).foregroundStyle(.white).listRowBackground(background)
+                    }
+                }.scrollContentBackground(.hidden)
+            }
+        }
+    }
+
+    private var composer: some View {
+        HStack(spacing: 10) {
+            Button { showAttachmentOptions = true } label: {
+                Image(systemName: "plus").font(.system(size: 21, weight: .medium)).foregroundStyle(.white)
+                    .frame(width: 34, height: 42)
+            }.accessibilityLabel("Adicionar conteúdo")
+            TextField("Pergunte alguma coisa", text: $draft, axis: .vertical)
+                .font(.system(size: 16)).foregroundStyle(.white).tint(.white)
+                .lineLimit(1...4).focused($inputFocused).submitLabel(.send).onSubmit(send)
+                .accessibilityIdentifier("homeCommandField")
+            Button(action: send) {
+                Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)).foregroundStyle(.black)
+                    .frame(width: 38, height: 38).background(.white, in: Circle())
+            }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                .accessibilityLabel("Enviar mensagem")
+        }
+        .padding(.leading, 10).padding(.trailing, 7).padding(.vertical, 7)
+        .background(Color(white: 0.14), in: Capsule())
+        .overlay { Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 0) {
+            tabButton("Chat", icon: "bubble.left.and.bubble.right.fill", index: 0)
+            tabButton("Explorar", icon: "safari", index: 1)
+            tabButton("Biblioteca", icon: "books.vertical", index: 2)
+        }
+        .padding(.top, 9).padding(.bottom, 5)
+        .background(Color(red: 0.085, green: 0.085, blue: 0.085))
+        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1) }
+    }
+
+    private func tabButton(_ title: String, icon: String, index: Int) -> some View {
+        Button { withAnimation(.easeInOut(duration: 0.16)) { selectedTab = index }; inputFocused = false } label: {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 19, weight: selectedTab == index ? .semibold : .regular))
+                Text(title).font(.system(size: 11, weight: selectedTab == index ? .semibold : .regular))
+            }.foregroundStyle(selectedTab == index ? .white : .white.opacity(0.48))
+                .frame(maxWidth: .infinity).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    private func send() {
+        let message = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else { return }
+        if message.caseInsensitiveCompare("external") == .orderedSame { onSubmit(message) }
+        else { sentMessages.append(message) }
+        draft = ""; inputFocused = false
+    }
+
+    private func newChat() {
+        sentMessages.removeAll(); draft = ""; selectedTab = 0; inputFocused = false
     }
 }
