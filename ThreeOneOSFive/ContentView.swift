@@ -293,6 +293,7 @@ private struct RoyalDashboardView: View {
             if stem == "pers dimitri" || stem == "pers alok22" || stem == "pers alok2" || stem == "pers santino-2" || stem.hasPrefix("optionalab_avatar") { return selectedCategory == "TEXTURA" }
             let isApostado = url.deletingPathExtension().lastPathComponent.hasSuffix(" APOSTADO")
             if isApostado { return selectedCategory == "APOSTADO" }
+            if stem.contains("holograma") { return selectedCategory == "HOLOGRAMA" }
             let isMax = url.deletingPathExtension().lastPathComponent
                 .localizedCaseInsensitiveContains("MAX")
             switch selectedCategory {
@@ -324,6 +325,7 @@ private struct RoyalDashboardView: View {
             guard paths.contains(where: { path in
                 if selectedCategory == "TEXTURA" { return path.split(separator: "/").contains { $0.lowercased().hasPrefix("optionalab_avatar") } }
                 if selectedCategory == "APOSTADO" { return ("/" + path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") }
+                if selectedCategory == "HOLOGRAMA" { return ("/" + path.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") }
                 return path.split(separator: "/").contains(where: { component in
                     String(component).lowercased() == "assetindexer.\(assetId.lowercased())"
                 })
@@ -356,7 +358,8 @@ private struct RoyalDashboardView: View {
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let categories: [(String, String)] = [
         ("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"),
-        // ("APOSTADO", "bolt.fill"), // Temporariamente ocultada
+        ("HOLOGRAMA", "gamecontroller.fill"),
+        ("APOSTADO", "bolt.fill"),
         ("TEXTURA", "gearshape.fill")
     ]
 
@@ -500,7 +503,7 @@ private struct RoyalDashboardView: View {
             ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 ForEach(categories, id: \.0) { item in
-                    Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" || item.0 == "APOSTADO" || item.0 == "TEXTURA" { refreshAssetFiles() } } label: {
+                    Button { selectedCategory = item.0; if item.0 == "FF NORMAL" || item.0 == "FF MAX" || item.0 == "HOLOGRAMA" || item.0 == "APOSTADO" || item.0 == "TEXTURA" { refreshAssetFiles() } } label: {
                         HStack(spacing: 8) {
                             Image(systemName: item.1).font(.system(size: 13, weight: .bold))
                             Text(item.0).font(.system(size: 12, weight: .bold))
@@ -515,13 +518,15 @@ private struct RoyalDashboardView: View {
                 }
             }
             }
-            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" {
+            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "HOLOGRAMA" || selectedCategory == "APOSTADO" {
                 HStack(alignment: .center, spacing: 12) {
                     Capsule()
                         .fill(red)
                         .frame(width: 4, height: 46)
                         .accessibilityHidden(true)
-                    Text("Entre no jogo até 40%, volte aqui e ative o patch escolhido. Retorne ao jogo e espere chegar ao lobby; quando chegar, volte aqui, desative o patch e retorne ao jogo.")
+                    Text(selectedCategory == "APOSTADO"
+                         ? "Após a partida ser iniciada ative o patch, assim que a partida entrar desative."
+                         : "Entre no jogo até 40%, volte aqui e ative o patch escolhido. Retorne ao jogo e espere chegar ao lobby; quando chegar, volte aqui, desative o patch e retorne ao jogo.")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color(white: 0.90))
                         .multilineTextAlignment(.leading)
@@ -532,7 +537,7 @@ private struct RoyalDashboardView: View {
                 .background(Color(white: 0.035), in: RoundedRectangle(cornerRadius: 15))
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline, lineWidth: 1))
             }
-            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "APOSTADO" || selectedCategory == "TEXTURA" {
+            if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "HOLOGRAMA" || selectedCategory == "APOSTADO" || selectedCategory == "TEXTURA" {
                 if listedFiles.isEmpty {
                     Text("Nenhum arquivo .3105 disponível para \(selectedCategory).")
                         .foregroundStyle(Color(white: 0.72)).font(.system(size: 13))
@@ -762,7 +767,7 @@ private struct RoyalDashboardView: View {
         var found: [URL] = []
         for case let url as URL in enumerator {
             guard url.pathExtension.lowercased() == "3105",
-                  (selectedCategory == "TEXTURA" ? url.lastPathComponent.lowercased().hasPrefix("optionalab_avatar") : selectedCategory == "APOSTADO" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") : url.deletingLastPathComponent().pathComponents.contains(where: { component in
+                  (selectedCategory == "TEXTURA" ? url.lastPathComponent.lowercased().hasPrefix("optionalab_avatar") : selectedCategory == "APOSTADO" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") : selectedCategory == "HOLOGRAMA" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") : url.deletingLastPathComponent().pathComponents.contains(where: { component in
                       let name = component.lowercased()
                       return name == "assetindexer.\(assetId.lowercased())"
                   })),
@@ -1539,7 +1544,11 @@ struct ChatGPTHomeView: View {
                         }.foregroundStyle(.white).padding(16).background(panel, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain)
                 }
-            }.padding(18)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 18)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 
