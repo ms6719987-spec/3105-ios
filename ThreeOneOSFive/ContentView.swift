@@ -1449,9 +1449,7 @@ struct ChatGPTHomeView: View {
     @State private var chatError = ""
     @State private var generation = UUID()
     @State private var requestTask: Task<Void, Never>?
-    @State private var showAISettings = false
-    @AppStorage("cloudflareAIEndpoint") private var endpoint = ""
-    @State private var accessToken = ""
+    private let endpoint = "https://chat-ai.teus7x.workers.dev"
     @State private var showMenu = false
     @State private var showAttachmentOptions = false
     @FocusState private var inputFocused: Bool
@@ -1477,15 +1475,6 @@ struct ChatGPTHomeView: View {
         }
         .background(background.ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showAISettings) {
-            NavigationStack {
-                Form {
-                    TextField("URL HTTPS do Worker", text: $endpoint).autocapitalization(.none).autocorrectionDisabled()
-                    SecureField("Token de acesso do chat", text: $accessToken)
-                    Text("O token fica apenas nesta sessão. Não use seu token da API Cloudflare.")
-                }.navigationTitle("Cloudflare AI").toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showAISettings = false } } }
-            }
-        }
         .confirmationDialog("Adicionar", isPresented: $showAttachmentOptions, titleVisibility: .visible) {
             Button("Enviar imagem") { draft = "Analise esta imagem: "; inputFocused = true }
             Button("Enviar arquivo") { draft = "Quero analisar um arquivo: "; inputFocused = true }
@@ -1493,7 +1482,6 @@ struct ChatGPTHomeView: View {
         }
         .confirmationDialog("Menu", isPresented: $showMenu, titleVisibility: .visible) {
             Button("Nova conversa") { newChat() }
-            Button("Configurar IA") { showAISettings = true }
             Button("Explorar") { selectedTab = 1 }
             Button("Biblioteca") { selectedTab = 2 }
             Button("Cancelar", role: .cancel) {}
@@ -1645,15 +1633,14 @@ struct ChatGPTHomeView: View {
         guard !message.isEmpty, !loading else { return }
         if message.caseInsensitiveCompare("external") == .orderedSame { onSubmit(message) }
         else {
-            guard let url = URL(string: endpoint), url.scheme == "https", url.host != nil, !accessToken.isEmpty else {
-                showAISettings = true; return
+            guard let url = URL(string: endpoint), url.scheme == "https", url.host != nil else {
+                chatError = "URL da IA inválida."; return
             }
             guard message.count <= 8000 else { chatError = "Mensagem muito longa."; return }
             sentMessages.append(AIMessage(role: "user", content: message))
             chatError = ""; loading = true
             let current = generation
             let history = Array(sentMessages.suffix(20))
-            let token = accessToken
             requestTask = Task { @MainActor in
                 defer { if generation == current { loading = false } }
                 do {
@@ -1661,10 +1648,10 @@ struct ChatGPTHomeView: View {
                     request.httpMethod = "POST"
                     request.timeoutInterval = 90
                     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
                     request.httpBody = try JSONEncoder().encode(AIRequest(messages: history))
                     let (data, response) = try await URLSession.shared.data(for: request)
                     guard generation == current, !Task.isCancelled else { return }
+                    if (response as? HTTPURLResponse)?.statusCode == 429 { chatError = "Limite de mensagens atingido. Aguarde um minuto."; return }
                     guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                         chatError = "Falha no Worker (HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0))."; return
                     }
