@@ -1512,7 +1512,9 @@ struct ChatGPTHomeView: View {
                     }.padding(16)
                 }
             }
-            composer.padding(.horizontal, 14).padding(.bottom, 12)
+            composer
+                .padding(.horizontal, 12)
+                .padding(.bottom, 10)
         }
     }
 
@@ -1578,9 +1580,10 @@ struct ChatGPTHomeView: View {
                 .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                 .accessibilityLabel("Enviar mensagem")
         }
-        .padding(.leading, 10).padding(.trailing, 7).padding(.vertical, 7)
-        .background(Color(white: 0.16), in: Capsule())
-        .overlay { Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
+        .frame(minHeight: 54)
+        .background(Color(red: 0.13, green: 0.13, blue: 0.13), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
     }
 
     private var bottomBar: some View {
@@ -1590,7 +1593,7 @@ struct ChatGPTHomeView: View {
             tabButton("Biblioteca", icon: "books.vertical", index: 2)
         }
         .padding(.top, 9).padding(.bottom, 5)
-        .background(Color(red: 0.055, green: 0.055, blue: 0.055))
+        .background(Color.black.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1) }
     }
 
