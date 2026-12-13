@@ -12,8 +12,7 @@ struct ContentView: View {
     private var developerModeEnabled = true
     @State private var tabNavigation: AppTabNavigationState
     @State private var showChat = false
-    @State private var showWelcome = true
-    @State private var welcomeCommand = ""
+    @State private var showExternalDashboard = false
     @State private var showSettings = false
     @State private var showLogs = false
 
@@ -47,62 +46,72 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if showWelcome {
-                TeusWelcomeView(command: $welcomeCommand, onSubmit: openWelcomeCommand)
-            } else if horizontalSizeClass == .regular {
-                regularLayout
-            } else {
-                compactLayout
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if !showWelcome {
-                HStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    HStack(spacing: 6) {
-                        Image(systemName: "key.fill")
-                            .font(.system(size: 12, weight: .bold))
-                            .rotationEffect(.degrees(-45))
-                            .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
-                            .accessibilityHidden(true)
-                        Text(licenseActiveUsers)
-                            .font(.system(size: 13, weight: .heavy, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.white)
-                        Text("ATIVOS")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(0.7)
-                            .foregroundStyle(Color(white: 0.72))
+            if showExternalDashboard {
+                Group {
+                    if horizontalSizeClass == .regular {
+                        regularLayout
+                    } else {
+                        compactLayout
                     }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 10)
-                    .frame(height: 26)
-                    .background(Capsule().fill(Color(white: 0.105)))
-                    .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("topActiveUsersCounter")
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity)
-                .background(Color.black)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if !showWelcome {
-                Button { showChat = true } label: {
-                    Image(systemName: "bubble.left.and.bubble.right.fill")
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 54, height: 54)
-                        .background { Circle().fill(Color(red: 1, green: 0, blue: 0)) }
-                        .overlay { Circle().strokeBorder(.white.opacity(0.27), lineWidth: 1) }
-                        .shadow(color: .red.opacity(0.30), radius: 7, x: 0, y: 3)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        HStack(spacing: 6) {
+                            Image(systemName: "key.fill")
+                                .font(.system(size: 12, weight: .bold))
+                                .rotationEffect(.degrees(-45))
+                                .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
+                                .accessibilityHidden(true)
+                            Text(licenseActiveUsers)
+                                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.white)
+                            Text("ATIVOS")
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(0.7)
+                                .foregroundStyle(Color(white: 0.72))
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(Capsule().fill(Color(white: 0.105)))
+                        .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("topActiveUsersCounter")
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.black)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Abrir chat global")
-                .padding(.trailing, 18)
-                .padding(.bottom, 24)
+                .overlay(alignment: .topLeading) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showExternalDashboard = false
+                        }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Color.black.opacity(0.78), in: Circle())
+                            .overlay { Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 1) }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Voltar para a tela inicial")
+                    .padding(.leading, 14)
+                    .padding(.top, 44)
+                }
+            } else {
+                ChatGPTHomeView { message in
+                    let command = message.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if command.caseInsensitiveCompare("external") == .orderedSame {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showExternalDashboard = true
+                        }
+                    }
+                }
             }
         }
         .tint(AppTheme.accent)
@@ -118,15 +127,6 @@ struct ContentView: View {
         .sheet(isPresented: $showLogs) { LogView() }
         .patchStorePresentation(patchStore)
         .repositoryStorePresentation(repositoryStore, patchStore: patchStore)
-    }
-
-    private func openWelcomeCommand() {
-        let command = welcomeCommand.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard command == "external" else { return }
-        withAnimation(.easeInOut(duration: 0.22)) {
-            showWelcome = false
-        }
-        welcomeCommand = ""
     }
 
     private var compactLayout: some View {
@@ -215,6 +215,138 @@ struct ContentView: View {
 
     private func openLogs() {
         showLogs = true
+    }
+}
+
+
+private struct ChatGPTHomeView: View {
+    let onSubmit: (String) -> Void
+
+    @State private var draft = ""
+    @FocusState private var inputFocused: Bool
+
+    private let suggestions: [(String, String, String)] = [
+        ("folder", "Explorar", "arquivos"),
+        ("cube", "Organizar", "projetos"),
+        ("paintpalette", "Personalizar", "interface"),
+        ("questionmark.circle", "Ajuda e", "suporte")
+    ]
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                header
+                Spacer(minLength: 28)
+
+                VStack(spacing: 28) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 66, weight: .regular))
+                        .foregroundStyle(.white)
+
+                    Text("Como posso ajudar?")
+                        .font(.system(size: 29, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(suggestions, id: \.0) { item in
+                            Button {
+                                draft = "\(item.1) \(item.2)"
+                                inputFocused = true
+                            } label: {
+                                HStack(spacing: 13) {
+                                    Image(systemName: item.0)
+                                        .font(.system(size: 23, weight: .regular))
+                                        .frame(width: 30)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.1)
+                                        Text(item.2)
+                                    }
+                                    .font(.system(size: 15, weight: .medium))
+                                    Spacer(minLength: 0)
+                                }
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .frame(maxWidth: .infinity, minHeight: 78)
+                                .background(Color(white: 0.075), in: RoundedRectangle(cornerRadius: 22))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 22)
+                                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, 22)
+
+                Spacer(minLength: 30)
+
+                composer
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private var header: some View {
+        HStack {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 24, weight: .medium))
+                .frame(width: 42, height: 44, alignment: .leading)
+            Spacer()
+            Image(systemName: "square.and.pencil")
+                .font(.system(size: 23, weight: .medium))
+                .frame(width: 42, height: 44, alignment: .trailing)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    private var composer: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "plus")
+                .font(.system(size: 23, weight: .medium))
+                .foregroundStyle(.white)
+            TextField("Pergunte alguma coisa", text: $draft, axis: .vertical)
+                .font(.system(size: 16))
+                .foregroundStyle(.white)
+                .tint(.white)
+                .lineLimit(1...4)
+                .focused($inputFocused)
+                .submitLabel(.send)
+                .onSubmit(send)
+                .accessibilityIdentifier("homeCommandField")
+            Image(systemName: "waveform")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(.white)
+            Button(action: send) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(.black)
+                    .frame(width: 42, height: 42)
+                    .background(Color.white, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Enviar")
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .background(Color(white: 0.085), in: Capsule())
+        .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+    }
+
+    private func send() {
+        let message = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else { return }
+        onSubmit(message)
+        draft = ""
+        inputFocused = false
     }
 }
 
@@ -1185,117 +1317,6 @@ private struct TCPhotoRow: View {
         loading = true; failed = false; defer { loading = false }
         do { let data = try await model.photo(message.id); guard !Task.isCancelled else { return }; image = UIImage(data:data); failed = image == nil }
         catch { if !Task.isCancelled { failed = true } }
-    }
-}
-
-private struct TeusWelcomeView: View {
-    @Binding var command: String
-    let onSubmit: () -> Void
-    @FocusState private var inputFocused: Bool
-
-    private let background = Color.black
-    private let panel = Color(red: 0.075, green: 0.075, blue: 0.075)
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button {} label: {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 23, weight: .medium))
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Menu")
-                Spacer()
-                Button {} label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 23, weight: .medium))
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Nova conversa")
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-
-            Spacer(minLength: 20)
-
-            Image(systemName: "sparkle")
-                .font(.system(size: 58, weight: .regular))
-                .foregroundStyle(.white)
-                .padding(.bottom, 24)
-
-            Text("Como posso ajudar?")
-                .font(.system(size: 29, weight: .medium))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 48)
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                shortcut("Explorar arquivos", icon: "folder")
-                shortcut("Organizar projetos", icon: "cube")
-                shortcut("Personalizar interface", icon: "paintpalette")
-                shortcut("Ajuda e suporte", icon: "questionmark.circle")
-            }
-            .padding(.horizontal, 20)
-
-            Spacer(minLength: 30)
-
-            HStack(spacing: 12) {
-                Image(systemName: "plus")
-                    .font(.system(size: 23, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.leading, 8)
-                TextField("Pergunte alguma coisa", text: $command, axis: .vertical)
-                    .font(.system(size: 16))
-                    .foregroundStyle(.white)
-                    .tint(.white)
-                    .lineLimit(1...3)
-                    .focused($inputFocused)
-                    .submitLabel(.send)
-                    .onSubmit(onSubmit)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                Button(action: onSubmit) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(.black)
-                        .frame(width: 42, height: 42)
-                        .background(Color.white, in: Circle())
-                }
-                .accessibilityLabel("Enviar comando")
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(panel, in: Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
-
-            Text("Digite EXTERNAL para abrir o aplicativo")
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.48))
-                .padding(.bottom, 8)
-        }
-        .background(background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
-    }
-
-    private func shortcut(_ title: String, icon: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 23, weight: .regular))
-                .frame(width: 32)
-            Text(title)
-                .font(.system(size: 15, weight: .medium))
-                .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(.white.opacity(0.92))
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, minHeight: 76)
-        .background(panel, in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.10), lineWidth: 1))
     }
 }
 
