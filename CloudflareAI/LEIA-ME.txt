@@ -1,2 +1,1 @@
-Worker ja publicado: https://chat-ai.teus7x.workers.dev
-Nao e necessario publicar novamente. Compile o aplicativo, abra Menu > Configurar IA e informe o CHAT_TOKEN criado anteriormente. A URL ja vem preenchida em novas instalacoes. Token apenas na sessao; nao use token administrativo da Cloudflare. Autenticacao individual e limites de uso ainda pendentes.
+No Windows, instale Node.js. Nesta pasta execute npx wrangler login, npx wrangler secret put CHAT_TOKEN (escolha um token aleatório forte), npx wrangler deploy. No app abra Menu > Configurar IA, informe a URL HTTPS publicada e o mesmo CHAT_TOKEN. Não use token da conta Cloudflare. Configure limites de uso antes de distribuir. O token compartilhado serve apenas para testes privados.

@@ -1450,7 +1450,7 @@ struct ChatGPTHomeView: View {
     @State private var generation = UUID()
     @State private var requestTask: Task<Void, Never>?
     @State private var showAISettings = false
-    @AppStorage("cloudflareAIEndpoint") private var endpoint = "https://chat-ai.teus7x.workers.dev"
+    @AppStorage("cloudflareAIEndpoint") private var endpoint = ""
     @State private var accessToken = ""
     @State private var showMenu = false
     @State private var showAttachmentOptions = false
