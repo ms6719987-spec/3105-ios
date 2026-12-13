@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import UIKit
 
@@ -352,6 +353,7 @@ private struct RoyalDashboardView: View {
     @State private var pendingActivationPackageID: UUID? = nil
     @State private var bundledImportQueue: [URL] = []
     @State private var bundledImportInProgress = false
+    @State private var aguardaCatalogo = false
     @State private var bundledImportPrepared = false
     @State private var activationMessage: String? = nil
     @State private var showActivationMessage = false
@@ -373,6 +375,7 @@ private struct RoyalDashboardView: View {
                 VStack(spacing: 22) {
                     statusPanel
                     categoryPanel
+                    if !recursos.erro.isEmpty { Text(recursos.erro).font(.caption).foregroundStyle(.red) }
 
                 }
                 .padding(.horizontal, 18)
@@ -385,6 +388,11 @@ private struct RoyalDashboardView: View {
         .onAppear { prepareBundledImports() }
         .onChange(of: recursos.revisao3105) { _ in prepareBundledImports() }
         .onChange(of: patchStore.isBusy) { busy in
+            if !busy && aguardaCatalogo {
+                bundledImportInProgress = false
+                prepareBundledImports()
+                return
+            }
             if !busy && bundledImportInProgress {
                 bundledImportInProgress = false
                 patchStore.reload()
@@ -628,21 +636,43 @@ private struct RoyalDashboardView: View {
     // They are imported only when not already present; activation remains a
     // separate user action and only reports success after a real apply.
     private func prepareBundledImports() {
+        aguardaCatalogo = patchStore.isBusy
+        if aguardaCatalogo { return }
         let local: [URL] = Bundle.main.resourceURL.flatMap {
             try? FileManager.default.contentsOfDirectory(at: $0.appendingPathComponent("BundledPatches"), includingPropertiesForKeys: nil)
         } ?? []
         var ids = Set<UUID>()
         var files: [URL] = []
         var queue: [URL] = []
+        var onlineIDs = Set<UUID>()
         for url in recursos.pacotes3105 + local {
             guard url.pathExtension.lowercased() == "3105",
                   let data = try? PatchProjectLibrary.readPackage(at: url),
                   let summary = try? PatchPackageCodec.inspect(data),
                   ids.insert(summary.packageID).inserted else { continue }
-            files.append(url)
-            if !patchStore.items.contains(where: { $0.id == summary.packageID }) {
+            if recursos.pacotes3105.contains(url) { onlineIDs.insert(summary.packageID) }
+            let existing = patchStore.items.first { $0.id == summary.packageID }
+            if let existing, recursos.pacotes3105.contains(url),
+               (try? PatchProjectLibrary.readPackage(at: existing.packageURL)) != data {
+                guard recursos.gerenciado(existing), DevicePatchService.latestReceipt(projectID: existing.id) == nil else {
+                    recursos.pendente()
+                    continue
+                }
+                queue.append(url)
+            } else if existing == nil {
                 queue.append(url)
             }
+            files.append(url)
+        }
+        if recursos.catalogoCompleto && onlineIDs.count == recursos.pacotes3105.count {
+            var mudou = false
+            for item in patchStore.items where !ids.contains(item.id) && recursos.gerenciado(item) {
+                do {
+                    try PatchProjectLibrary.delete(item)
+                    mudou = true
+                } catch { recursos.pendente() }
+            }
+            if mudou { patchStore.reload() }
         }
         bundledImportPrepared = true
         bundledHSFiles = files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
@@ -655,10 +685,16 @@ private struct RoyalDashboardView: View {
         while !bundledImportQueue.isEmpty {
             let url = bundledImportQueue.removeFirst()
             guard let data = try? PatchProjectLibrary.readPackage(at: url),
-                  let summary = try? PatchPackageCodec.inspect(data),
-                  !patchStore.items.contains(where: { $0.id == summary.packageID }) else { continue }
-            bundledImportInProgress = true
-            patchStore.importPackage(at: url)
+                  let summary = try? PatchPackageCodec.inspect(data) else { continue }
+            let online = recursos.pacotes3105.contains(url)
+            if let item = patchStore.items.first(where: { $0.id == summary.packageID }) {
+                guard online, recursos.gerenciado(item),
+                      DevicePatchService.latestReceipt(projectID: item.id) == nil,
+                      (try? PatchProjectLibrary.readPackage(at: item.packageURL)) != data else { continue }
+            }
+            bundledImportInProgress = patchStore.importPackage(
+                data: data, origin: online ? recursos.origem(data) : nil
+            )
             return
         }
     }
@@ -1688,6 +1724,21 @@ final class RecursosOnlineSync: ObservableObject {
     @Published private(set) var nomes: [String] = []
     @Published private(set) var erro = ""
     @Published private(set) var carregando = false
+    private(set) var catalogoCompleto = false
+    func origem(_ data: Data) -> PatchPackageOrigin {
+        PatchPackageOrigin(repositoryName: "KV 3105",
+            repositoryURL: URL(string: "https://arquivos-api.teus7x.workers.dev/3105/catalogo")!,
+            packageIdentifier: Data(SHA256.hash(data: data)).base64EncodedString())
+    }
+    func gerenciado(_ item: PatchLibraryItem) -> Bool {
+        guard !item.isAuthorCopy, let fonte = item.origin, fonte.repositoryName == "KV 3105",
+              let data = try? PatchProjectLibrary.readPackage(at: item.packageURL) else { return false }
+        return fonte == origem(data)
+    }
+    func pendente() {
+        let aviso = "Pacote ativo ou local preservado."
+        if erro != aviso { erro = aviso }
+    }
     private(set) var pacotes3105: [URL] = []
     @Published private(set) var revisao3105 = 0
     private struct Item: Decodable { let nome: String }
@@ -1711,6 +1762,7 @@ final class RecursosOnlineSync: ObservableObject {
                 }
                 nomes = disponiveis
                 if projeto == "3105" {
+                    catalogoCompleto = disponiveis.count == salvos.count
                     pacotes3105 = disponiveis.map { pasta.appendingPathComponent($0) }
                         .filter { $0.pathExtension.lowercased() == "3105" }
                     revisao3105 += 1
@@ -1730,8 +1782,12 @@ final class RecursosOnlineSync: ObservableObject {
                 return data
             }
             let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
+            let raiz = pasta.deletingLastPathComponent()
+            let temporaria = raiz.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try fm.createDirectory(at: temporaria, withIntermediateDirectories: false)
+            defer { try? fm.removeItem(at: temporaria) }
             var baixados: [String] = []
-            var pacotes: [URL] = []
+
             var falhas: [String] = []
             var fila: [String] = []
             var destinos = Set<String>()
@@ -1752,7 +1808,7 @@ final class RecursosOnlineSync: ObservableObject {
                     try Task.checkCancellation()
                     let data = try await obter(nome)
                     try Task.checkCancellation()
-                    let destino = pasta.appendingPathComponent(nome)
+                    let destino = temporaria.appendingPathComponent(nome)
                     if projeto == "3105" && destino.pathExtension.lowercased() == "3105" {
                         _ = try PatchPackageCodec.inspect(data)
                     }
@@ -1790,22 +1846,38 @@ final class RecursosOnlineSync: ObservableObject {
                     continue
                 }
                 baixados.append(nome)
-                let destino = pasta.appendingPathComponent(nome)
-                if projeto == "3105" && destino.pathExtension.lowercased() == "3105" {
-                    pacotes.append(destino)
-                }
             }
             try Task.checkCancellation()
-            if falhas.isEmpty {
-                try JSONEncoder().encode(baixados).write(to: indiceLocal, options: .atomic)
+            guard falhas.isEmpty else {
+                erro = "Catálogo anterior mantido. Falha em " + falhas.joined(separator: ", ")
+                return
             }
+            let pacotes = baixados.filter { ($0 as NSString).pathExtension.lowercased() == "3105" }
+            var ids = Set<UUID>()
+            for nome in pacotes {
+                let bytes = try PatchProjectLibrary.readPackage(at: temporaria.appendingPathComponent(nome))
+                let id = try PatchPackageCodec.inspect(bytes).packageID
+                guard ids.insert(id).inserted else {
+                    erro = "Há dois pacotes com o mesmo identificador. Catálogo anterior mantido."
+                    return
+                }
+            }
+            let anterior = raiz.appendingPathComponent(UUID().uuidString)
+            try fm.moveItem(at: pasta, to: anterior)
+            do {
+                try fm.moveItem(at: temporaria, to: pasta)
+                try JSONEncoder().encode(baixados).write(to: indiceLocal, options: .atomic)
+            } catch {
+                if fm.fileExists(atPath: pasta.path) { try? fm.moveItem(at: pasta, to: temporaria) }
+                try? fm.moveItem(at: anterior, to: pasta)
+                throw error
+            }
+            try? fm.removeItem(at: anterior)
             nomes = baixados.sorted()
             if projeto == "3105" {
-                pacotes3105 = pacotes
+                catalogoCompleto = true
+                pacotes3105 = pacotes.map { pasta.appendingPathComponent($0) }
                 revisao3105 += 1
-            }
-            if !falhas.isEmpty {
-                erro = "Falha no download ou na leitura de " + falhas.joined(separator: ", ")
             }
         } catch { erro = error.localizedDescription }
     }

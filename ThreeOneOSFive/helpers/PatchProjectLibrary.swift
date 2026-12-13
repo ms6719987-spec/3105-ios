@@ -223,6 +223,8 @@ enum PatchProjectLibrary {
         do {
             if let origin {
                 try saveOrigin(origin, to: originURL)
+            } else if loadOrigin(packageID: summary.packageID, fileManager: fileManager)?.repositoryName == "KV 3105" {
+                try fileManager.removeItem(at: originURL)
             }
             savedURL = try save(
                 data: data,
