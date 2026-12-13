@@ -347,7 +347,7 @@ struct LicenseGateCloudflare<Content: View>: View {
             message = ""
             authorized = true
             if primeiraValidacao {
-                await RecursosOnlineSync.shared.atualizar(projeto: "3105", key: value, device: deviceID)
+                await RecursosOnlineSync.shared.atualizar(projeto: "3105", key: value, device: deviceID, manual: false)
             }
         } catch {
             authorized = false

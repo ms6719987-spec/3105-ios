@@ -1692,14 +1692,36 @@ final class RecursosOnlineSync: ObservableObject {
     @Published private(set) var revisao3105 = 0
     private struct Item: Decodable { let nome: String }
 
-    func atualizar(projeto: String, key: String, device: String) async {
+    func atualizar(projeto: String, key: String, device: String, manual: Bool) async {
         guard !carregando, !key.isEmpty, !device.isEmpty, ["3105", "3106"].contains(projeto) else { return }
         carregando = true
         erro = ""
         defer { carregando = false }
         do {
+            let fm = FileManager.default
+            let pasta = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("RecursosOnline", isDirectory: true).appendingPathComponent(projeto, isDirectory: true)
+            try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
+            let indiceLocal = pasta.deletingLastPathComponent().appendingPathComponent(projeto + "-catalogo-v1.json")
+            if !manual, fm.fileExists(atPath: indiceLocal.path) {
+                let salvos = try JSONDecoder().decode([String].self, from: Data(contentsOf: indiceLocal))
+                let disponiveis = salvos.filter { nome in
+                    !nome.isEmpty && nome != "." && nome != ".." &&
+                    !nome.contains("/") && !nome.contains("\\") && !nome.contains("\0") &&
+                    fm.fileExists(atPath: pasta.appendingPathComponent(nome).path)
+                }
+                nomes = disponiveis
+                if projeto == "3105" {
+                    pacotes3105 = disponiveis.map { pasta.appendingPathComponent($0) }
+                        .filter { $0.pathExtension.lowercased() == "3105" }
+                    revisao3105 += 1
+                }
+                if disponiveis.count != salvos.count {
+                    erro = "Faltam arquivos locais. Toque em Atualizar."
+                }
+                return
+            }
             let base = URL(string: "https://arquivos-api.teus7x.workers.dev")!.appendingPathComponent(projeto)
-            func obter(_ nome: String) async throws -> Data {
+            let obter: @Sendable (String) async throws -> Data = { nome in
                 var request = URLRequest(url: base.appendingPathComponent(nome), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
                 request.setValue(Data(key.utf8).base64EncodedString(), forHTTPHeaderField: "x-license-key")
                 request.setValue(device, forHTTPHeaderField: "x-device-id")
@@ -1708,12 +1730,10 @@ final class RecursosOnlineSync: ObservableObject {
                 return data
             }
             let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
-            let fm = FileManager.default
-            let pasta = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("RecursosOnline", isDirectory: true).appendingPathComponent(projeto, isDirectory: true)
-            try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
             var baixados: [String] = []
             var pacotes: [URL] = []
             var falhas: [String] = []
+            var fila: [String] = []
             var destinos = Set<String>()
             for item in items {
                 try Task.checkCancellation()
@@ -1724,21 +1744,61 @@ final class RecursosOnlineSync: ObservableObject {
                     falhas.append(nome)
                     continue
                 }
+                fila.append(nome)
+            }
+
+            let baixar: @Sendable (String) async -> Bool = { nome in
                 do {
+                    try Task.checkCancellation()
                     let data = try await obter(nome)
                     try Task.checkCancellation()
                     let destino = pasta.appendingPathComponent(nome)
-                    let pacote = projeto == "3105" && destino.pathExtension.lowercased() == "3105"
-                    if pacote { _ = try PatchPackageCodec.inspect(data) }
-                    try data.write(to: destino, options: .atomic)
-                    if pacote { pacotes.append(destino) }
-                    baixados.append(nome)
-                } catch {
+                    if projeto == "3105" && destino.pathExtension.lowercased() == "3105" {
+                        _ = try PatchPackageCodec.inspect(data)
+                    }
                     try Task.checkCancellation()
+                    try data.write(to: destino, options: .atomic)
+                    return true
+                } catch {
+                    return false
+                }
+            }
+            let pedidos = fila
+            let sucessos = await withTaskGroup(of: (Int, Bool).self, returning: Set<Int>.self) { grupo in
+                var ok = Set<Int>()
+                var proximo = min(4, pedidos.count)
+                for indice in 0..<proximo {
+                    grupo.addTask { (indice, await baixar(pedidos[indice])) }
+                }
+                while let (indice, sucesso) = await grupo.next() {
+                    if Task.isCancelled {
+                        grupo.cancelAll()
+                        break
+                    }
+                    if sucesso { ok.insert(indice) }
+                    if proximo < pedidos.count {
+                        let seguinte = proximo
+                        proximo += 1
+                        grupo.addTask { (seguinte, await baixar(pedidos[seguinte])) }
+                    }
+                }
+                return ok
+            }
+            for (indice, nome) in pedidos.enumerated() {
+                guard sucessos.contains(indice) else {
                     falhas.append(nome)
+                    continue
+                }
+                baixados.append(nome)
+                let destino = pasta.appendingPathComponent(nome)
+                if projeto == "3105" && destino.pathExtension.lowercased() == "3105" {
+                    pacotes.append(destino)
                 }
             }
             try Task.checkCancellation()
+            if falhas.isEmpty {
+                try JSONEncoder().encode(baixados).write(to: indiceLocal, options: .atomic)
+            }
             nomes = baixados.sorted()
             if projeto == "3105" {
                 pacotes3105 = pacotes
@@ -1766,7 +1826,7 @@ private struct BotaoAtualizar3105: View {
                     mostrarAviso = true
                     return
                 }
-                await sync.atualizar(projeto: "3105", key: key, device: device)
+                await sync.atualizar(projeto: "3105", key: key, device: device, manual: true)
                 mensagem = sync.erro.isEmpty
                     ? "Pacotes válidos encontrados: \(sync.pacotes3105.count)"
                     : sync.erro
