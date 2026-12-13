@@ -529,7 +529,7 @@ private struct RoyalDashboardView: View {
             if recursos.nomes.isEmpty && !recursos.carregando {
                 Text("Nenhum arquivo baixado").font(.caption).foregroundStyle(.secondary)
             }
-            ForEach(recursos.nomes, id: \.self) { nome in
+            ForEach(recursos.nomes.filter { $0 != "TESTE.3105" }, id: \.self) { nome in
                 Label(nome, systemImage: "doc.fill")
                     .font(.subheadline)
                     .foregroundStyle(.white)
@@ -578,6 +578,14 @@ private struct RoyalDashboardView: View {
                 .padding(14)
                 .background(Color(white: 0.035), in: RoundedRectangle(cornerRadius: 15))
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline, lineWidth: 1))
+            }
+            if selectedCategory == "FF NORMAL" && recursos.nomes.contains("TESTE.3105") {
+                Label("TESTE.3105 — teste de importação", systemImage: "doc.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 12))
             }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "HOLOGRAMA" || selectedCategory == "APOSTADO" || selectedCategory == "TEXTURA" {
                 if listedFiles.isEmpty {
