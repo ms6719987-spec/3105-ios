@@ -340,12 +340,15 @@ struct LicenseGateCloudflare<Content: View>: View {
                 return
             }
 
+            let primeiraValidacao = !authorized
             expiryDate = deadline
             savedKey = value
             key = value
             message = ""
             authorized = true
-            await RecursosOnlineSync.shared.atualizar(projeto: "3105", key: value, device: deviceID)
+            if primeiraValidacao {
+                Task { await RecursosOnlineSync.shared.atualizar(projeto: "3105", key: value, device: deviceID) }
+            }
         } catch {
             authorized = false
             expiryDate = nil

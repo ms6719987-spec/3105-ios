@@ -1698,52 +1698,52 @@ final class RecursosOnlineSync: ObservableObject {
     @Published private(set) var erro = ""
     @Published private(set) var carregando = false
     private struct Item: Decodable { let nome: String }
-    private func obter(_ nome: String, projeto: String, key: String, device: String) async throws -> Data {
-        let base = URL(string: "https://arquivos-api.teus7x.workers.dev")!
-        var request = URLRequest(url: base.appendingPathComponent(projeto).appendingPathComponent(nome), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
-        request.setValue(Data(key.utf8).base64EncodedString(), forHTTPHeaderField: "X-License-Key")
-        request.setValue(device, forHTTPHeaderField: "X-Device-ID")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count <= 26_214_400 else { throw URLError(.badServerResponse) }
-        return data
-    }
+
     func atualizar(projeto: String, key: String, device: String) async {
-        guard !carregando, !key.isEmpty, ["3105", "3106"].contains(projeto) else { return }
-        carregando = true; erro = ""
+        guard !carregando, !key.isEmpty, !device.isEmpty, ["3105", "3106"].contains(projeto) else { return }
+        carregando = true
+        erro = ""
         defer { carregando = false }
         do {
-            let data = try await obter("catalogo", projeto: projeto, key: key, device: device)
-            let items = try JSONDecoder().decode([Item].self, from: data)
-            let fm = FileManager.default
-            let root = try fm.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            let pasta = root.appendingPathComponent("RecursosOnline-" + projeto, isDirectory: true)
-            try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
-            var novos = Set<String>()
-            for item in items {
-                let n = item.nome
-                guard !n.isEmpty, n != ".", n != "..", n != "catalogo", !n.contains("/"), !n.contains("\\"), n.rangeOfCharacter(from: .controlCharacters) == nil else { throw URLError(.badURL) }
-                guard novos.insert(n).inserted else { continue }
-                let bytes = try await obter(n, projeto: projeto, key: key, device: device)
-                try bytes.write(to: pasta.appendingPathComponent(n), options: .atomic)
+            let base = URL(string: "https://arquivos-api.teus7x.workers.dev")!.appendingPathComponent(projeto)
+            func obter(_ nome: String) async throws -> Data {
+                var request = URLRequest(url: base.appendingPathComponent(nome), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+                request.setValue(Data(key.utf8).base64EncodedString(), forHTTPHeaderField: "x-license-key")
+                request.setValue(device, forHTTPHeaderField: "x-device-id")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
+                return data
             }
-            for old in try fm.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil) where !novos.contains(old.lastPathComponent) { try fm.removeItem(at: old) }
-            nomes = novos.sorted()
-        } catch { erro = "Falha na sincronização: " + error.localizedDescription }
+            let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
+            let fm = FileManager.default
+            let pasta = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("RecursosOnline", isDirectory: true).appendingPathComponent(projeto, isDirectory: true)
+            try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
+            var baixados: [String] = []
+            for item in items {
+                try Task.checkCancellation()
+                let nome = item.nome
+                guard !nome.isEmpty, nome != ".", nome != "..", !nome.contains("/"), !nome.contains("\\"), !nome.contains("\0") else { continue }
+                let data = try await obter(nome)
+                try data.write(to: pasta.appendingPathComponent(nome), options: .atomic)
+                baixados.append(nome)
+            }
+            nomes = baixados.sorted()
+        } catch { erro = error.localizedDescription }
     }
 }
 
 struct RecursosOnlineView: View {
     let projeto: String
-    @ObservedObject private var sync = RecursosOnlineSync.shared
     @AppStorage("license.savedKey") private var key = ""
+    @ObservedObject private var sync = RecursosOnlineSync.shared
     var body: some View {
         List {
             Section(header: Text("Recursos online · " + projeto)) {
                 if sync.carregando { ProgressView() }
                 if !sync.erro.isEmpty { Text(sync.erro).foregroundColor(.red) }
-                if sync.nomes.isEmpty { Text("Nenhum documento sincronizado") }
+                if sync.nomes.isEmpty { Text("Nenhum documento disponível") }
                 ForEach(sync.nomes, id: \.self) { nome in Label(nome, systemImage: "doc") }
-                Button("Atualizar") { Task { await atualizar() } }.disabled(sync.carregando)
+                Button("Atualizar") { Task { await atualizar() } }
             }
         }
         .navigationTitle("Recursos online")
