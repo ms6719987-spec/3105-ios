@@ -11,7 +11,6 @@ struct ContentView: View {
     @AppStorage(FeatureVisibility.developerModeStorageKey)
     private var developerModeEnabled = true
     @State private var tabNavigation: AppTabNavigationState
-    @State private var showRecursosOnline = false
     @State private var showChat = false
     @State private var showSettings = false
     @State private var showLogs = false
@@ -50,24 +49,6 @@ struct ContentView: View {
                 regularLayout
             } else {
                 compactLayout
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Button { showRecursosOnline = true } label: {
-                Label("Recursos online", systemImage: "doc.text")
-                    .frame(maxWidth: .infinity)
-                    .padding(8)
-            }
-            .buttonStyle(.bordered)
-        }
-        .sheet(isPresented: $showRecursosOnline) {
-            NavigationView {
-                RecursosOnlineView(projeto: "3105")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Fechar") { showRecursosOnline = false }
-                        }
-                    }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -391,7 +372,6 @@ private struct RoyalDashboardView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel
-                    arquivosOnlinePanel
                     categoryPanel
 
                 }
@@ -522,25 +502,6 @@ private struct RoyalDashboardView: View {
         }
     }
 
-    private var arquivosOnlinePanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("ARQUIVOS IMPORTADOS").font(.headline).foregroundStyle(.white)
-            if recursos.carregando { ProgressView("Sincronizando arquivos…") }
-            if !recursos.erro.isEmpty { Text(recursos.erro).font(.caption).foregroundStyle(.red) }
-            if recursos.nomes.isEmpty && !recursos.carregando {
-                Text("Nenhum arquivo baixado").font(.caption).foregroundStyle(.secondary)
-            }
-            ForEach(recursos.nomes, id: \.self) { nome in
-                Label(nome, systemImage: "doc.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-    }
-
     private var categoryPanel: some View {
         VStack(alignment: .leading, spacing: 18) {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -653,6 +614,8 @@ private struct RoyalDashboardView: View {
                     .foregroundStyle(Color(white: 0.72)).font(.system(size: 15))
                     .frame(maxWidth: .infinity).padding(.vertical, 36)
             }
+            BotaoAtualizar3105()
+                .frame(maxWidth: .infinity, alignment: .center)
 
         }
         .padding(20)
@@ -1788,26 +1751,46 @@ final class RecursosOnlineSync: ObservableObject {
     }
 }
 
-struct RecursosOnlineView: View {
-    let projeto: String
+private struct BotaoAtualizar3105: View {
     @AppStorage("license.savedKey") private var key = ""
     @ObservedObject private var sync = RecursosOnlineSync.shared
+    @State private var mensagem = ""
+    @State private var mostrarAviso = false
+
     var body: some View {
-        List {
-            Section(header: Text("Recursos online · " + projeto)) {
-                if sync.carregando { ProgressView() }
-                if !sync.erro.isEmpty { Text(sync.erro).foregroundColor(.red) }
-                if sync.nomes.isEmpty { Text("Nenhum documento disponível") }
-                ForEach(sync.nomes, id: \.self) { nome in Label(nome, systemImage: "doc") }
-                Button("Atualizar") { Task { await atualizar() } }
+        Button {
+            Task { @MainActor in
+                guard !sync.carregando else { return }
+                guard !key.isEmpty, let device = UIDevice.current.identifierForVendor?.uuidString else {
+                    mensagem = "Valide sua key antes de atualizar."
+                    mostrarAviso = true
+                    return
+                }
+                await sync.atualizar(projeto: "3105", key: key, device: device)
+                mensagem = sync.erro.isEmpty
+                    ? "Pacotes válidos encontrados: \(sync.pacotes3105.count)"
+                    : sync.erro
+                mostrarAviso = true
             }
+        } label: {
+            HStack(spacing: 8) {
+                if sync.carregando {
+                    ProgressView().tint(.red)
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                }
+                Text(sync.carregando ? "Atualizando…" : "Atualizar")
+            }
+            .font(.headline)
+            .foregroundStyle(.red)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        .navigationTitle("Recursos online")
-        .task { await atualizar() }
-        .refreshable { await atualizar() }
-    }
-    @MainActor private func atualizar() async {
-        guard let device = UIDevice.current.identifierForVendor?.uuidString else { return }
-        await sync.atualizar(projeto: projeto, key: key, device: device)
+        .buttonStyle(.plain)
+        .disabled(sync.carregando)
+        .alert("Atualização", isPresented: $mostrarAviso) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(mensagem) }
     }
 }
