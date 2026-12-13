@@ -1503,7 +1503,7 @@ struct ChatGPTHomeView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .trailing, spacing: 14) {
-                        ForEach(Array(sentMessages.enumerated()), id: \\.offset) { item in
+                        ForEach(Array(sentMessages.enumerated()), id: \.offset) { item in
                             Text(item.element).font(.system(size: 16)).foregroundStyle(.white)
                                 .padding(.horizontal, 16).padding(.vertical, 11)
                                 .background(panel, in: RoundedRectangle(cornerRadius: 20))
@@ -1520,10 +1520,10 @@ struct ChatGPTHomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Explore suas opções").font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
-                ForEach(suggestions, id: \\.0) { item in
+                ForEach(suggestions, id: \.0) { item in
                     Button {
                         selectedTab = 0
-                        draft = "\\(item.1): "
+                        draft = "\(item.1): "
                         inputFocused = true
                     } label: {
                         HStack(spacing: 14) {
@@ -1553,7 +1553,7 @@ struct ChatGPTHomeView: View {
                 }.padding(24)
             } else {
                 List {
-                    ForEach(Array(sentMessages.enumerated()), id: \\.offset) { item in
+                    ForEach(Array(sentMessages.enumerated()), id: \.offset) { item in
                         Text(item.element).foregroundStyle(.white).listRowBackground(background)
                     }
                 }.scrollContentBackground(.hidden)
