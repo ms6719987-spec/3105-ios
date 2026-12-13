@@ -1439,8 +1439,8 @@ struct ChatGPTHomeView: View {
     @State private var showAttachmentOptions = false
     @FocusState private var inputFocused: Bool
 
-    private let background = Color(red: 0.055, green: 0.055, blue: 0.055)
-    private let panel = Color(red: 0.12, green: 0.12, blue: 0.12)
+    private let background = Color(red: 0.0, green: 0.0, blue: 0.0)
+    private let panel = Color(red: 0.105, green: 0.105, blue: 0.105)
     private let suggestions: [(String, String, String)] = [
         ("folder", "Explorar arquivos", "Encontre arquivos e pastas"),
         ("square.grid.2x2", "Organizar projetos", "Acesse seus projetos"),
@@ -1579,7 +1579,7 @@ struct ChatGPTHomeView: View {
                 .accessibilityLabel("Enviar mensagem")
         }
         .padding(.leading, 10).padding(.trailing, 7).padding(.vertical, 7)
-        .background(Color(white: 0.14), in: Capsule())
+        .background(Color(white: 0.16), in: Capsule())
         .overlay { Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
     }
 
@@ -1590,7 +1590,7 @@ struct ChatGPTHomeView: View {
             tabButton("Biblioteca", icon: "books.vertical", index: 2)
         }
         .padding(.top, 9).padding(.bottom, 5)
-        .background(Color(red: 0.085, green: 0.085, blue: 0.085))
+        .background(Color(red: 0.055, green: 0.055, blue: 0.055))
         .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1) }
     }
 
