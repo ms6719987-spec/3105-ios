@@ -282,14 +282,35 @@ private struct RoyalDashboardView: View {
     }
     private var listedFiles: [ListedFile] {
         guard bundledImportPrepared else { return [] }
-        let assetId = selectedCategory == "FF MAX"
-            ? "YJ~2FW7EkU5pRkVg51NrKyx4LXid8~3D"
-            : "U6Zffc4YIR3DslNj3cXvYGAqz58~3D"
-        // Show .3105 packages, not arbitrary asset files. Classify installed
-        // projects by their declared target directory rather than package name.
-        // Bundled .3105 files live at the root of BundledPatches, not in
-        // Documents/assetindexer.*. Display them immediately in both game tabs.
-        // Packages explicitly named FFMAX belong to FF MAX; the others to FF NORMAL.
+        let normal = "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d"
+        let maximo = "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
+        func destinos(_ project: PatchProject) -> Set<String> {
+            let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
+            var result = Set<String>()
+            for path in paths {
+                for part in path.lowercased().split(separator: "/") {
+                    if String(part) == maximo { result.insert("FF MAX") }
+                    if String(part) == normal { result.insert("FF NORMAL") }
+                }
+            }
+            if result.isEmpty {
+                let apps = project.rules.map(\.bundleID) + project.directories.map(\.bundleID)
+                for app in apps {
+                    switch app.lowercased().components(separatedBy: ".").last ?? "" {
+                    case "freefiremax": result.insert("FF MAX")
+                    case "freefireth", "freefire": result.insert("FF NORMAL")
+                    default: break
+                    }
+                }
+            }
+            return result
+        }
+        func categorias(_ url: URL) -> Set<String> {
+            guard let data = try? PatchProjectLibrary.readPackage(at: url),
+                  let summary = try? PatchPackageCodec.inspect(data),
+                  let project = patchStore.items.first(where: { $0.id == summary.packageID })?.project else { return [] }
+            return destinos(project)
+        }
         let categoryPackages = bundledHSFiles.filter { url in
             let stem = url.deletingPathExtension().lastPathComponent.lowercased()
             if stem == "pers dimitri" || stem == "pers alok22" || stem == "pers alok2" || stem == "pers santino-2" || stem.hasPrefix("optionalab_avatar") { return selectedCategory == "TEXTURA" }
@@ -298,14 +319,10 @@ private struct RoyalDashboardView: View {
                 || packageName.localizedCaseInsensitiveContains("BYPPAS")
             if isApostado { return selectedCategory == "APOSTADO" }
             if stem.contains("holograma") { return selectedCategory == "HOLOGRAMA" }
-            let isMax = url.deletingPathExtension().lastPathComponent
-                .localizedCaseInsensitiveContains("MAX")
-            switch selectedCategory {
-            case "FF MAX": return isMax
-            case "FF NORMAL": return !isMax
-            case "HS VIPS": return false
-            default: return false
-            }
+            let targets = categorias(url)
+            if !targets.isEmpty { return targets.contains(selectedCategory) }
+            // Only fall back to the filename when no internal target was identified.
+            return selectedCategory == (stem.contains("max") ? "FF MAX" : "FF NORMAL")
         }
         // The bundled file is the canonical row. A previously imported copy
         // must not create a second row with a different display name.
@@ -314,7 +331,12 @@ private struct RoyalDashboardView: View {
                   let summary = try? PatchPackageCodec.inspect(data) else { return nil }
             return summary.packageID
         })
-        let documents = (categoryPackages + matchingAssetFiles).map { url -> ListedFile in
+        let localFiles = matchingAssetFiles.filter { url in
+            guard selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" else { return true }
+            let targets = categorias(url)
+            return targets.isEmpty || targets.contains(selectedCategory)
+        }
+        let documents = (categoryPackages + localFiles).map { url -> ListedFile in
             if let data = try? PatchProjectLibrary.readPackage(at: url),
                let summary = try? PatchPackageCodec.inspect(data),
                let existing = patchStore.items.first(where: { $0.id == summary.packageID && $0.project != nil }) {
@@ -326,14 +348,13 @@ private struct RoyalDashboardView: View {
             guard let project = item.project, item.canInspectContents,
                   !bundledPackageIDs.contains(item.id) else { return nil }
             let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
-            guard paths.contains(where: { path in
+            let gameTab = selectedCategory == "FF MAX" || selectedCategory == "FF NORMAL"
+            guard (gameTab ? destinos(project).contains(selectedCategory) : paths.contains(where: { path in
                 if selectedCategory == "TEXTURA" { return path.split(separator: "/").contains { $0.lowercased().hasPrefix("optionalab_avatar") } }
                 if selectedCategory == "APOSTADO" { return ("/" + path + "/").contains("/Documents/contentcache/Compulsory/ios/gameassetbundles/cache_res.GkLlYqzsX4AtTdE55sDMRh9sJOI~3D/") }
                 if selectedCategory == "HOLOGRAMA" { return ("/" + path.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") }
-                return path.split(separator: "/").contains(where: { component in
-                    String(component).lowercased() == "assetindexer.\(assetId.lowercased())"
-                })
-            }) else { return nil }
+                return false
+            })) else { return nil }
             return ListedFile(id: "project-\(item.id)", name: cleanPatchName(project.name))
         }
         // De-duplicate by stable project ID, then by normalized visible name.
