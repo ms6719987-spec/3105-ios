@@ -345,6 +345,7 @@ struct LicenseGateCloudflare<Content: View>: View {
             key = value
             message = ""
             authorized = true
+            await RecursosOnlineSync.shared.atualizar(projeto: "3105", key: value, device: deviceID)
         } catch {
             authorized = false
             expiryDate = nil
