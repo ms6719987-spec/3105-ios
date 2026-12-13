@@ -403,6 +403,7 @@ private struct RoyalDashboardView: View {
         }
         .preferredColorScheme(.dark)
         .onAppear { prepareBundledImports() }
+        .onChange(of: recursos.revisao3105) { _ in prepareBundledImports() }
         .onChange(of: patchStore.isBusy) { busy in
             if !busy && bundledImportInProgress {
                 bundledImportInProgress = false
@@ -529,7 +530,7 @@ private struct RoyalDashboardView: View {
             if recursos.nomes.isEmpty && !recursos.carregando {
                 Text("Nenhum arquivo baixado").font(.caption).foregroundStyle(.secondary)
             }
-            ForEach(recursos.nomes.filter { $0 != "TESTE.3105" }, id: \.self) { nome in
+            ForEach(recursos.nomes, id: \.self) { nome in
                 Label(nome, systemImage: "doc.fill")
                     .font(.subheadline)
                     .foregroundStyle(.white)
@@ -578,14 +579,6 @@ private struct RoyalDashboardView: View {
                 .padding(14)
                 .background(Color(white: 0.035), in: RoundedRectangle(cornerRadius: 15))
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(outline, lineWidth: 1))
-            }
-            if selectedCategory == "FF NORMAL" && recursos.nomes.contains("TESTE.3105") {
-                Label("TESTE.3105 — teste de importação", systemImage: "doc.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 12))
             }
             if selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" || selectedCategory == "HOLOGRAMA" || selectedCategory == "APOSTADO" || selectedCategory == "TEXTURA" {
                 if listedFiles.isEmpty {
@@ -672,19 +665,25 @@ private struct RoyalDashboardView: View {
     // They are imported only when not already present; activation remains a
     // separate user action and only reports success after a real apply.
     private func prepareBundledImports() {
-        guard !bundledImportPrepared else { return }
-        guard let root = Bundle.main.resourceURL?.appendingPathComponent("BundledPatches", isDirectory: true),
-              let urls = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
-        bundledImportPrepared = true
-        // Display bundled files immediately, even if their import or validation fails.
-        bundledHSFiles = urls.filter { $0.pathExtension.lowercased() == "3105" }
-            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        bundledImportQueue = urls.filter { url in
+        let local: [URL] = Bundle.main.resourceURL.flatMap {
+            try? FileManager.default.contentsOfDirectory(at: $0.appendingPathComponent("BundledPatches"), includingPropertiesForKeys: nil)
+        } ?? []
+        var ids = Set<UUID>()
+        var files: [URL] = []
+        var queue: [URL] = []
+        for url in recursos.pacotes3105 + local {
             guard url.pathExtension.lowercased() == "3105",
                   let data = try? PatchProjectLibrary.readPackage(at: url),
-                  let summary = try? PatchPackageCodec.inspect(data) else { return false }
-            return !patchStore.items.contains(where: { $0.id == summary.packageID })
-        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+                  let summary = try? PatchPackageCodec.inspect(data),
+                  ids.insert(summary.packageID).inserted else { continue }
+            files.append(url)
+            if !patchStore.items.contains(where: { $0.id == summary.packageID }) {
+                queue.append(url)
+            }
+        }
+        bundledImportPrepared = true
+        bundledHSFiles = files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        bundledImportQueue = queue
         importNextBundledPackage()
     }
 
@@ -1726,6 +1725,8 @@ final class RecursosOnlineSync: ObservableObject {
     @Published private(set) var nomes: [String] = []
     @Published private(set) var erro = ""
     @Published private(set) var carregando = false
+    private(set) var pacotes3105: [URL] = []
+    @Published private(set) var revisao3105 = 0
     private struct Item: Decodable { let nome: String }
 
     func atualizar(projeto: String, key: String, device: String) async {
@@ -1748,16 +1749,41 @@ final class RecursosOnlineSync: ObservableObject {
             let pasta = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("RecursosOnline", isDirectory: true).appendingPathComponent(projeto, isDirectory: true)
             try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
             var baixados: [String] = []
+            var pacotes: [URL] = []
+            var falhas: [String] = []
+            var destinos = Set<String>()
             for item in items {
                 try Task.checkCancellation()
                 let nome = item.nome
-                guard !nome.isEmpty, nome != ".", nome != "..", !nome.contains("/"), !nome.contains("\\"), !nome.contains("\0") else { continue }
-                let data = try await obter(nome)
-                try data.write(to: pasta.appendingPathComponent(nome), options: .atomic)
-                baixados.append(nome)
-                nomes = baixados.sorted()
+                guard !nome.isEmpty, nome != ".", nome != "..", !nome.contains("/"),
+                      !nome.contains("\\"), !nome.contains("\0"),
+                      destinos.insert(nome.lowercased()).inserted else {
+                    falhas.append(nome)
+                    continue
+                }
+                do {
+                    let data = try await obter(nome)
+                    try Task.checkCancellation()
+                    let destino = pasta.appendingPathComponent(nome)
+                    let pacote = projeto == "3105" && destino.pathExtension.lowercased() == "3105"
+                    if pacote { _ = try PatchPackageCodec.inspect(data) }
+                    try data.write(to: destino, options: .atomic)
+                    if pacote { pacotes.append(destino) }
+                    baixados.append(nome)
+                } catch {
+                    try Task.checkCancellation()
+                    falhas.append(nome)
+                }
             }
+            try Task.checkCancellation()
             nomes = baixados.sorted()
+            if projeto == "3105" {
+                pacotes3105 = pacotes
+                revisao3105 += 1
+            }
+            if !falhas.isEmpty {
+                erro = "Falha no download ou na leitura de " + falhas.joined(separator: ", ")
+            }
         } catch { erro = error.localizedDescription }
     }
 }
