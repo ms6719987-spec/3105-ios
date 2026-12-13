@@ -270,6 +270,7 @@ private extension AppSection {
 private struct RoyalDashboardView: View {
     @Environment(\.licenseExpiry) private var licenseExpiry
     @EnvironmentObject private var patchStore: PatchProjectStore
+    @ObservedObject private var recursos = RecursosOnlineSync.shared
     @State private var selectedCategory = "FF NORMAL"
 
     @State private var matchingAssetFiles: [URL] = []
@@ -390,6 +391,7 @@ private struct RoyalDashboardView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel
+                    arquivosOnlinePanel
                     categoryPanel
 
                 }
@@ -517,6 +519,25 @@ private struct RoyalDashboardView: View {
             Text(value).font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(label == "Suporte" ? tint : .white).lineLimit(1).minimumScaleFactor(0.7)
         }
+    }
+
+    private var arquivosOnlinePanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("ARQUIVOS IMPORTADOS").font(.headline).foregroundStyle(.white)
+            if recursos.carregando { ProgressView("Sincronizando arquivos…") }
+            if !recursos.erro.isEmpty { Text(recursos.erro).font(.caption).foregroundStyle(.red) }
+            if recursos.nomes.isEmpty && !recursos.carregando {
+                Text("Nenhum arquivo baixado").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(recursos.nomes, id: \.self) { nome in
+                Label(nome, systemImage: "doc.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
     }
 
     private var categoryPanel: some View {
@@ -1726,6 +1747,7 @@ final class RecursosOnlineSync: ObservableObject {
                 let data = try await obter(nome)
                 try data.write(to: pasta.appendingPathComponent(nome), options: .atomic)
                 baixados.append(nome)
+                nomes = baixados.sorted()
             }
             nomes = baixados.sorted()
         } catch { erro = error.localizedDescription }
