@@ -1,0 +1,2 @@
+Worker ja publicado: https://chat-ai.teus7x.workers.dev
+Nao e necessario publicar novamente. Compile o aplicativo, abra Menu > Configurar IA e informe o CHAT_TOKEN criado anteriormente. A URL ja vem preenchida em novas instalacoes. Token apenas na sessao; nao use token administrativo da Cloudflare. Autenticacao individual e limites de uso ainda pendentes.
