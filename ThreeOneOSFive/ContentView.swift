@@ -673,7 +673,7 @@ private struct RoyalDashboardView: View {
                     try? await Task.sleep(nanoseconds: 10_000_000_000)
                 }
             }
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
         }
     }
 
@@ -1805,6 +1805,7 @@ final class RecursosOnlineSync: ObservableObject {
     private(set) var pacotes3105: [URL] = []
     @Published private(set) var revisao3105 = 0
     private struct Item: Decodable { let nome: String }
+    private struct VersaoPublicada: Decodable { let versao: String }
 
     func atualizar(projeto: String, key: String, device: String, manual: Bool) async {
         guard !carregando, !key.isEmpty, !device.isEmpty, ["3105", "3106"].contains(projeto) else { return }
@@ -1816,8 +1817,20 @@ final class RecursosOnlineSync: ObservableObject {
             let pasta = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("RecursosOnline", isDirectory: true).appendingPathComponent(projeto, isDirectory: true)
             try fm.createDirectory(at: pasta, withIntermediateDirectories: true)
             let indiceLocal = pasta.deletingLastPathComponent().appendingPathComponent(projeto + "-catalogo-v1.json")
-            if !manual, fm.fileExists(atPath: indiceLocal.path),
-               !deveConferirServidor {
+            let base = URL(string: "https://arquivos-api.teus7x.workers.dev")!.appendingPathComponent(projeto)
+            let obter: @Sendable (String) async throws -> Data = { nome in
+                var request = URLRequest(url: base.appendingPathComponent(nome), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+                request.setValue(Data(key.utf8).base64EncodedString(), forHTTPHeaderField: "x-license-key")
+                request.setValue(device, forHTTPHeaderField: "x-device-id")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
+                return data
+            }
+            let chaveVersao = "recursos.publicacao." + projeto
+            let versao = try JSONDecoder().decode(VersaoPublicada.self, from: try await obter("versao")).versao
+            guard !versao.isEmpty else { throw URLError(.cannotParseResponse) }
+            if UserDefaults.standard.string(forKey: chaveVersao) == versao,
+               fm.fileExists(atPath: indiceLocal.path) {
                 let salvos = try JSONDecoder().decode([String].self, from: Data(contentsOf: indiceLocal))
                 let disponiveis = salvos.filter { nome in
                     !nome.isEmpty && nome != "." && nome != ".." &&
@@ -1829,21 +1842,12 @@ final class RecursosOnlineSync: ObservableObject {
                     catalogoCompleto = disponiveis.count == salvos.count
                     pacotes3105 = disponiveis.map { pasta.appendingPathComponent($0) }
                         .filter { $0.pathExtension.lowercased() == "3105" }
-                    revisao3105 += 1
+                    if revisao3105 == 0 { revisao3105 += 1 }
                 }
                 if disponiveis.count != salvos.count {
                     erro = "Faltam arquivos locais. Toque em Atualizar."
                 }
                 return
-            }
-            let base = URL(string: "https://arquivos-api.teus7x.workers.dev")!.appendingPathComponent(projeto)
-            let obter: @Sendable (String) async throws -> Data = { nome in
-                var request = URLRequest(url: base.appendingPathComponent(nome), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
-                request.setValue(Data(key.utf8).base64EncodedString(), forHTTPHeaderField: "x-license-key")
-                request.setValue(device, forHTTPHeaderField: "x-device-id")
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
-                return data
             }
             let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
             guard Set(items.map { $0.nome.lowercased() }).count == items.count,
@@ -1945,6 +1949,7 @@ final class RecursosOnlineSync: ObservableObject {
                 throw error
             }
             try? fm.removeItem(at: anterior)
+            UserDefaults.standard.set(versao, forKey: chaveVersao)
             nomes = baixados.sorted()
             if projeto == "3105" {
                 catalogoCompleto = true
