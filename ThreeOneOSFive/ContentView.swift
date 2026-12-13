@@ -291,7 +291,9 @@ private struct RoyalDashboardView: View {
         let categoryPackages = bundledHSFiles.filter { url in
             let stem = url.deletingPathExtension().lastPathComponent.lowercased()
             if stem == "pers dimitri" || stem == "pers alok22" || stem == "pers alok2" || stem == "pers santino-2" || stem.hasPrefix("optionalab_avatar") { return selectedCategory == "TEXTURA" }
-            let isApostado = url.deletingPathExtension().lastPathComponent.hasSuffix(" APOSTADO")
+            let packageName = url.deletingPathExtension().lastPathComponent
+            let isApostado = packageName.hasSuffix(" APOSTADO")
+                || packageName.localizedCaseInsensitiveContains("BYPPAS")
             if isApostado { return selectedCategory == "APOSTADO" }
             if stem.contains("holograma") { return selectedCategory == "HOLOGRAMA" }
             let isMax = url.deletingPathExtension().lastPathComponent
@@ -1573,26 +1575,26 @@ struct ChatGPTHomeView: View {
     }
 
     private var composer: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 7) {
             Button { showAttachmentOptions = true } label: {
-                Image(systemName: "plus").font(.system(size: 21, weight: .medium)).foregroundStyle(.white)
-                    .frame(width: 34, height: 42)
+                Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
+                    .frame(width: 30, height: 34)
             }.accessibilityLabel("Adicionar conteúdo")
             TextField("Pergunte alguma coisa", text: $draft, axis: .vertical)
-                .font(.system(size: 16)).foregroundStyle(.white).tint(.white)
-                .lineLimit(1...4).focused($inputFocused).submitLabel(.send).onSubmit(send)
+                .font(.system(size: 14)).foregroundStyle(.white).tint(.white)
+                .lineLimit(1...3).focused($inputFocused).submitLabel(.send).onSubmit(send)
                 .accessibilityIdentifier("homeCommandField")
             Button(action: send) {
-                Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)).foregroundStyle(.black)
-                    .frame(width: 38, height: 38).background(.white, in: Circle())
+                Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                    .frame(width: 32, height: 32).background(.white, in: Circle())
             }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                 .accessibilityLabel("Enviar mensagem")
         }
-        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
-        .frame(minHeight: 54)
-        .background(Color(red: 0.13, green: 0.13, blue: 0.13), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
+        .padding(.leading, 10).padding(.trailing, 7).padding(.vertical, 5)
+        .frame(minHeight: 44)
+        .background(Color(red: 0.13, green: 0.13, blue: 0.13), in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
     }
 
     private var bottomBar: some View {
