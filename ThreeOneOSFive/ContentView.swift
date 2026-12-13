@@ -11,6 +11,7 @@ struct ContentView: View {
     @AppStorage(FeatureVisibility.developerModeStorageKey)
     private var developerModeEnabled = true
     @State private var tabNavigation: AppTabNavigationState
+    @State private var showRecursosOnline = false
     @State private var showChat = false
     @State private var showSettings = false
     @State private var showLogs = false
@@ -49,6 +50,24 @@ struct ContentView: View {
                 regularLayout
             } else {
                 compactLayout
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Button { showRecursosOnline = true } label: {
+                Label("Recursos online", systemImage: "doc.text")
+                    .frame(maxWidth: .infinity)
+                    .padding(8)
+            }
+            .buttonStyle(.bordered)
+        }
+        .sheet(isPresented: $showRecursosOnline) {
+            NavigationView {
+                RecursosOnlineView(projeto: "3105")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Fechar") { showRecursosOnline = false }
+                        }
+                    }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -1670,3 +1689,55 @@ struct ChatGPTHomeView: View {
         sentMessages.removeAll(); draft = ""; selectedTab = 0; inputFocused = false
     }
 }
+
+
+struct RecursosOnlineView: View {
+    let projeto: String
+    @State private var aviso = ""
+    @State private var catalogo = ""
+    @State private var erro = ""
+    @State private var carregando = false
+    private let base = URL(string: "https://arquivos-api.teus7x.workers.dev")!
+
+    var body: some View {
+        List {
+            Section(header: Text("Recursos online · " + projeto)) {
+                if carregando { ProgressView() }
+                if !erro.isEmpty { Text(erro).foregroundColor(.red) }
+                Text(catalogo.isEmpty ? "Nenhum documento disponível" : catalogo)
+                if !aviso.isEmpty { Text(aviso) }
+                Button("Atualizar") { Task { await atualizar() } }
+            }
+        }
+        .navigationTitle("Recursos online")
+        .task { await atualizar() }
+        .refreshable { await atualizar() }
+    }
+
+    private func obter(_ caminho: String) async throws -> Data {
+        let url = base.appendingPathComponent(projeto).appendingPathComponent(caminho)
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count <= 1_000_000 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    @MainActor private func atualizar() async {
+        guard !carregando, ["3105", "3106"].contains(projeto) else { return }
+        carregando = true
+        erro = ""
+        defer { carregando = false }
+        do {
+            let data = try await obter("catalogo")
+            let items = try JSONSerialization.jsonObject(with: data) as? [Any] ?? []
+            catalogo = items.isEmpty ? "" : "\(items.count) registros no catálogo"
+            if projeto == "3105" {
+                let documento = try await obter("aviso.txt")
+                aviso = String(decoding: documento, as: UTF8.self)
+                let pasta = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("RecursosOnline", isDirectory: true)
+                try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+                try documento.write(to: pasta.appendingPathComponent("aviso.txt"), options: .atomic)
+            }
+        } catch { erro = error.localizedDescription }
+    }
+}
+
