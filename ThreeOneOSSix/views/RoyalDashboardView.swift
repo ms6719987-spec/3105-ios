@@ -58,7 +58,9 @@ struct RoyalDashboardView: View {
     private static func isTextureDirectory(_ path: String) -> Bool {
         let expected = "documents/contentcache/optional/ios/optionalavatarres/gameassetbundles/"
         let normalized = path.replacingOccurrences(of: "\\", with: "/").lowercased()
-        return normalized.hasPrefix(expected) && normalized.count > expected.count
+        let marker = normalized.range(of: expected)
+        guard let marker else { return false }
+        return marker.lowerBound == normalized.startIndex && normalized.count > expected.count
     }
 
     private func matchesCategory(_ item: PatchLibraryItem) -> Bool {
@@ -68,15 +70,10 @@ struct RoyalDashboardView: View {
         if selectedCategory == "HOLOGRAMA" {
             return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") }
         }
-        let target: String
-        switch selectedCategory {
-        case "FF NORMAL": target = "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d"
-        case "FF MAX": target = "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
-        default: return false
-        }
-        return paths.contains { $0.lowercased().split(separator: "/").contains(Substring(target)) }
+        guard selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" else { return false }
+        let expected = selectedCategory == "FF NORMAL" ? "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d" : "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
+        return paths.contains { $0.lowercased().split(separator: "/").contains(Substring(expected)) }
     }
-
 
     private func nomeOnline(_ item: PatchLibraryItem) -> String? {
         item.origin?.repositoryName == "KV 3106" ? sync.onlineNames[item.id] : nil
@@ -105,12 +102,9 @@ struct RoyalDashboardView: View {
         }
         importing = true
         defer { importing = false }
+        let anterior = sync.revisao3106
         await sync.atualizar(projeto: "3106", key: savedKey, device: device, manual: manual)
-        guard sync.catalogoCompleto else { return }
-        guard !sync.pacotes3106.isEmpty else {
-            sync.aviso("O catálogo não trouxe pacotes .3106 válidos. Os arquivos atuais foram mantidos.")
-            return
-        }
+        guard sync.revisao3106 != anterior, sync.catalogoCompleto else { return }
         var names = [UUID:String]()
         var completo = true
         do {
@@ -125,7 +119,7 @@ struct RoyalDashboardView: View {
                     if try PatchProjectLibrary.readPackage(at: item.packageURL) == data {
                         if !sync.gerenciado(item), !item.isAuthorCopy, !isFileActive(item) {
                             let origin = sync.origem(data)
-                            guard store.importPackage(data: data, origin: origin) else { completo = false; continue }
+                            guard store.importPackage(data: data, origin: origin) else { completo = false; break }
                             while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
                             if !store.items.contains(where: { $0.id == id && $0.origin == origin }) { completo = false }
                         }
@@ -138,7 +132,7 @@ struct RoyalDashboardView: View {
                     }
                 }
                 let origin = sync.origem(data)
-                guard store.importPackage(data: data, origin: origin) else { completo = false; continue }
+                guard store.importPackage(data: data, origin: origin) else { completo = false; break }
                 while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
                 if !store.items.contains(where: { $0.id == id && $0.origin == origin }) {
                     completo = false
@@ -156,16 +150,13 @@ struct RoyalDashboardView: View {
                 }
                 if changed { store.reload() }
             }
-            sync.iniciado = completo
+            sync.iniciado = true
         } catch { sync.aviso(error.localizedDescription) }
     }
 
     private var listedFiles: [PatchLibraryItem] {
-        return store.items.filter { matchesCategory($0) }.sorted {
-            let order = displayName($0).localizedStandardCompare(displayName($1))
-            if order == .orderedSame { return $0.id.uuidString < $1.id.uuidString }
-            return order == .orderedAscending
-        }
+        return store.items.filter { matchesCategory($0) }
+            .sorted { displayName($0).localizedStandardCompare(displayName($1)) == .orderedAscending }
     }
 
     var body: some View {
@@ -663,8 +654,8 @@ final class RecursosOnlineSync: ObservableObject {
     func atualizar(projeto: String, key: String, device: String, manual: Bool) async {
         guard !carregando, !key.isEmpty, !device.isEmpty, projeto == "3106" else { return }
         carregando = true
-        erro = ""
         catalogoCompleto = false
+        erro = ""
         defer { carregando = false }
         do {
             let fm = FileManager.default
@@ -696,10 +687,12 @@ final class RecursosOnlineSync: ObservableObject {
                     catalogoCompleto = disponiveis.count == salvos.count
                     pacotes3106 = disponiveis.map { pasta.appendingPathComponent($0) }
                         .filter { $0.pathExtension.lowercased() == "3106" }
-                    if revisao3106 == 0 { revisao3106 += 1 }
+                    revisao3106 += 1
                 }
-                if disponiveis.count == salvos.count { return }
-                catalogoCompleto = false
+                if disponiveis.count != salvos.count {
+                    erro = "Faltam arquivos locais. Toque em Atualizar."
+                }
+                return
             }
             let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
             guard Set(items.map { $0.nome.lowercased() }).count == items.count,
@@ -781,10 +774,6 @@ final class RecursosOnlineSync: ObservableObject {
                 return
             }
             let pacotes = baixados.filter { ($0 as NSString).pathExtension.lowercased() == "3106" }
-            guard !items.isEmpty, !pacotes.isEmpty else {
-                erro = "O catálogo não trouxe pacotes .3106 válidos. Os arquivos atuais foram mantidos."
-                return
-            }
             var ids = Set<UUID>()
             for nome in pacotes {
                 let bytes = try PatchProjectLibrary.readPackage(at: temporaria.appendingPathComponent(nome))

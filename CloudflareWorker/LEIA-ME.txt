@@ -1,0 +1,10 @@
+3106 — sincronização com arquivos online
+
+1. Publique o conteúdo de arquivos-api-documentos.mjs no Worker que atende
+   arquivos-api.teus7x.workers.dev.
+2. Mantenha o binding KV chamado ARQUIVOS.
+3. Coloque cada pacote .3106 em recursos/3106/<nome>.3106 no KV.
+4. O Worker lista os pacotes .3106 para /3106/catalogo e calcula /3106/versao.
+
+O app 3106 só baixa pacotes .3106. O código do Worker depende do endpoint de
+validação de licença configurado no próprio arquivo.
