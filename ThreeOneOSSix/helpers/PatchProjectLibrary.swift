@@ -210,7 +210,10 @@ enum PatchProjectLibrary {
             packageID: summary.packageID,
             fileManager: fileManager
         )
-        if let occupiedPath = overlappingTargetPath(
+        // Online alternatives are stored separately. PatchTransaction checks active targets.
+        let online = origin?.repositoryName == "KV 3106"
+            && origin?.repositoryURL.absoluteString == "https://arquivos-api.teus7x.workers.dev/3106/catalogo"
+        if !online, let occupiedPath = overlappingTargetPath(
             in: decoded.project,
             excludingPackageID: summary.packageID,
             fileManager: fileManager

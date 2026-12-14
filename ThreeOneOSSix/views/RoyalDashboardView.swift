@@ -107,6 +107,7 @@ struct RoyalDashboardView: View {
         guard sync.revisao3106 != anterior, sync.catalogoCompleto else { return }
         var names = [UUID:String]()
         var completo = true
+        var pendentes = [String]()
         do {
             while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
             for url in sync.pacotes3106 {
@@ -119,9 +120,9 @@ struct RoyalDashboardView: View {
                     if try PatchProjectLibrary.readPackage(at: item.packageURL) == data {
                         if !sync.gerenciado(item), !item.isAuthorCopy, !isFileActive(item) {
                             let origin = sync.origem(data)
-                            guard store.importPackage(data: data, origin: origin) else { completo = false; break }
+                            guard store.importPackage(data: data, origin: origin) else { completo = false; pendentes.append(url.lastPathComponent); continue }
                             while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
-                            if !store.items.contains(where: { $0.id == id && $0.origin == origin }) { completo = false }
+                            if !store.items.contains(where: { $0.id == id && $0.origin == origin }) { completo = false; pendentes.append(url.lastPathComponent) }
                         }
                         continue
                     }
@@ -132,12 +133,15 @@ struct RoyalDashboardView: View {
                     }
                 }
                 let origin = sync.origem(data)
-                guard store.importPackage(data: data, origin: origin) else { completo = false; break }
+                guard store.importPackage(data: data, origin: origin) else { completo = false; pendentes.append(url.lastPathComponent); continue }
                 while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
                 if !store.items.contains(where: { $0.id == id && $0.origin == origin }) {
                     completo = false
-                    sync.aviso("Importação incompleta. Toque em Atualizar para tentar novamente.")
+                    pendentes.append(url.lastPathComponent)
                 }
+            }
+            if !pendentes.isEmpty {
+                sync.aviso("Importação pendente (\(pendentes.count) de \(names.count)): " + pendentes.joined(separator: ", "))
             }
             sync.onlineNames = names
             try Task.checkCancellation()
@@ -359,7 +363,7 @@ struct RoyalDashboardView: View {
                                     .allowsHitTesting(false)
                                 }
                         }.buttonStyle(.plain)
-                        .disabled(importing || workingIDs.contains(item.id))
+                        .disabled(importing || !workingIDs.isEmpty)
                     }
                 }
             }
@@ -395,7 +399,7 @@ struct RoyalDashboardView: View {
 
     @MainActor
     private func toggleFile(_ item: PatchLibraryItem) {
-        guard !workingIDs.contains(item.id) else { return }
+        guard workingIDs.isEmpty, !importing else { return }
         if item.isLocked {
             store.requestUnlock(for: item)
             return
