@@ -18,7 +18,7 @@ struct RoyalDashboardView: View {
     private let panel = Color.clear
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let background = Color.black
-    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("APOSTADO", "bolt.fill"), ("TEXTURA", "gearshape.fill")]
+    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("HOLOGRAMA", "gamecontroller.fill"), ("TEXTURA", "gearshape.fill")]
 
     private func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
 
@@ -62,43 +62,19 @@ struct RoyalDashboardView: View {
     }
 
     private func matchesCategory(_ item: PatchLibraryItem) -> Bool {
-        let normal = "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d"
-        let maximo = "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
-        func destinos(_ project: PatchProject) -> Set<String> {
-            let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
-            var result = Set<String>()
-            for path in paths {
-                for part in path.lowercased().split(separator: "/") {
-                    if String(part) == maximo { result.insert("FF MAX") }
-                    if String(part) == normal { result.insert("FF NORMAL") }
-                }
-            }
-            if result.isEmpty {
-                let apps = project.rules.map(\.bundleID) + project.directories.map(\.bundleID)
-                for app in apps {
-                    switch app.lowercased().components(separatedBy: ".").last ?? "" {
-                    case "freefiremax": result.insert("FF MAX")
-                    case "freefireth", "freefire": result.insert("FF NORMAL")
-                    default: break
-                    }
-                }
-            }
-            return result
+        guard let project = item.project else { return false }
+        let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
+        if selectedCategory == "TEXTURA" { return paths.contains(where: Self.isTextureDirectory) }
+        if selectedCategory == "HOLOGRAMA" {
+            return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") }
         }
-        let name = (nomeOnline(item) ?? item.packageURL.deletingPathExtension().lastPathComponent).lowercased()
-        let paths = (item.project?.rules.map(\.relativePath) ?? []) + (item.project?.directories.map(\.relativePath) ?? [])
-        let parts = Set(paths.flatMap { $0.lowercased().split(separator: "/").map { String($0) } })
-        if selectedCategory == "TEXTURA" {
-            return paths.contains(where: Self.isTextureDirectory)
+        let target: String
+        switch selectedCategory {
+        case "FF NORMAL": target = "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d"
+        case "FF MAX": target = "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
+        default: return false
         }
-        
-        if selectedCategory == "APOSTADO" {
-            return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") }
-        }
-        if let project = item.project {
-            return destinos(project).contains(selectedCategory)
-        }
-        return false
+        return paths.contains { $0.lowercased().split(separator: "/").contains(Substring(target)) }
     }
 
 
@@ -129,9 +105,8 @@ struct RoyalDashboardView: View {
         }
         importing = true
         defer { importing = false }
-        let anterior = sync.revisao3106
         await sync.atualizar(projeto: "3106", key: savedKey, device: device, manual: manual)
-        guard sync.revisao3106 != anterior, sync.catalogoCompleto else { return }
+        guard sync.catalogoCompleto else { return }
         guard !sync.pacotes3106.isEmpty else {
             sync.aviso("O catálogo não trouxe pacotes .3106 válidos. Os arquivos atuais foram mantidos.")
             return
@@ -150,7 +125,7 @@ struct RoyalDashboardView: View {
                     if try PatchProjectLibrary.readPackage(at: item.packageURL) == data {
                         if !sync.gerenciado(item), !item.isAuthorCopy, !isFileActive(item) {
                             let origin = sync.origem(data)
-                            guard store.importPackage(data: data, origin: origin) else { completo = false; break }
+                            guard store.importPackage(data: data, origin: origin) else { completo = false; continue }
                             while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
                             if !store.items.contains(where: { $0.id == id && $0.origin == origin }) { completo = false }
                         }
@@ -163,7 +138,7 @@ struct RoyalDashboardView: View {
                     }
                 }
                 let origin = sync.origem(data)
-                guard store.importPackage(data: data, origin: origin) else { completo = false; break }
+                guard store.importPackage(data: data, origin: origin) else { completo = false; continue }
                 while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
                 if !store.items.contains(where: { $0.id == id && $0.origin == origin }) {
                     completo = false
@@ -181,7 +156,7 @@ struct RoyalDashboardView: View {
                 }
                 if changed { store.reload() }
             }
-            sync.iniciado = true
+            sync.iniciado = completo
         } catch { sync.aviso(error.localizedDescription) }
     }
 
@@ -689,6 +664,7 @@ final class RecursosOnlineSync: ObservableObject {
         guard !carregando, !key.isEmpty, !device.isEmpty, projeto == "3106" else { return }
         carregando = true
         erro = ""
+        catalogoCompleto = false
         defer { carregando = false }
         do {
             let fm = FileManager.default
@@ -707,7 +683,7 @@ final class RecursosOnlineSync: ObservableObject {
             let chaveVersao = "recursos.publicacao." + projeto
             let versao = try JSONDecoder().decode(VersaoPublicada.self, from: try await obter("versao")).versao
             guard !versao.isEmpty else { throw URLError(.cannotParseResponse) }
-            if UserDefaults.standard.string(forKey: chaveVersao) == versao,
+            if !manual, UserDefaults.standard.string(forKey: chaveVersao) == versao,
                fm.fileExists(atPath: indiceLocal.path) {
                 let salvos = try JSONDecoder().decode([String].self, from: Data(contentsOf: indiceLocal))
                 let disponiveis = salvos.filter { nome in
@@ -722,10 +698,8 @@ final class RecursosOnlineSync: ObservableObject {
                         .filter { $0.pathExtension.lowercased() == "3106" }
                     if revisao3106 == 0 { revisao3106 += 1 }
                 }
-                if disponiveis.count != salvos.count {
-                    erro = "Faltam arquivos locais. Toque em Atualizar."
-                }
-                return
+                if disponiveis.count == salvos.count { return }
+                catalogoCompleto = false
             }
             let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
             guard Set(items.map { $0.nome.lowercased() }).count == items.count,
