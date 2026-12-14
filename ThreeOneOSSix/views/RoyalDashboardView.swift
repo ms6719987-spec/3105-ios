@@ -18,7 +18,7 @@ struct RoyalDashboardView: View {
     private let panel = Color.clear
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
     private let background = Color.black
-    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("TEXTURA", "gearshape.fill")]
+    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("HOLOGRAMA", "gamecontroller.fill"), ("TEXTURA", "gearshape.fill")]
 
     private func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
 
@@ -58,25 +58,22 @@ struct RoyalDashboardView: View {
     private static func isTextureDirectory(_ path: String) -> Bool {
         let expected = "documents/contentcache/optional/ios/optionalavatarres/gameassetbundles/"
         let normalized = path.replacingOccurrences(of: "\\", with: "/").lowercased()
-        return normalized.hasPrefix(expected) && normalized.count > expected.count
+        let marker = normalized.range(of: expected)
+        guard let marker else { return false }
+        return marker.lowerBound == normalized.startIndex && normalized.count > expected.count
     }
 
     private func matchesCategory(_ item: PatchLibraryItem) -> Bool {
-        let normal = "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d"
-        let maximo = "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
         guard let project = item.project else { return false }
         let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
-        let normalized = paths.map { $0.replacingOccurrences(of: "\\", with: "/").lowercased() }
-        if selectedCategory == "TEXTURA" {
-            return normalized.contains(where: Self.isTextureDirectory)
+        if selectedCategory == "TEXTURA" { return paths.contains(where: Self.isTextureDirectory) }
+        if selectedCategory == "HOLOGRAMA" {
+            return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") }
         }
-        let expected = selectedCategory == "FF NORMAL" ? normal : maximo
         guard selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" else { return false }
-        return normalized.contains { path in
-            !Self.isTextureDirectory(path) && path.split(separator: "/").contains { String($0) == expected }
-        }
+        let expected = selectedCategory == "FF NORMAL" ? "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d" : "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
+        return paths.contains { $0.lowercased().split(separator: "/").contains(Substring(expected)) }
     }
-
 
     private func nomeOnline(_ item: PatchLibraryItem) -> String? {
         item.origin?.repositoryName == "KV 3106" ? sync.onlineNames[item.id] : nil
