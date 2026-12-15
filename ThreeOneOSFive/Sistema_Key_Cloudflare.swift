@@ -142,20 +142,58 @@ struct LicenseGateCloudflare<Content: View>: View {
     }
 
 
+    @Environment(\.accessibilityReduceMotion) private var reduceOrbitalMotion
+    @Environment(\.scenePhase) private var orbitalPhase
+
+    private var orbitalPaused: Bool {
+        reduceOrbitalMotion || orbitalPhase != .active
+    }
+
     private var orbitalSky: some View {
-        Canvas { context, size in
-            for i in 1...290 {
-                let x = CGFloat((i * 137) % 293) / 293 * size.width
-                let y = CGFloat((i * i * 29 + i * 83) % 997) / 997 * size.height
-                let d: CGFloat = i % 11 == 0 ? 2.2 : 1
-                let dot = Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d))
-                context.fill(dot, with: .color(Color.red.opacity(i % 5 == 0 ? 0.92 : 0.45)))
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: orbitalPaused)) { tick in
+            let t = reduceOrbitalMotion ? 0.0 : tick.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                guard size.width > 0, size.height > 0 else { return }
+                for i in 1...220 {
+                    let seed = Double(i)
+                    let speed = Double(8 + i % 21)
+                    let start = Double((i * 137) % 293) / 293.0 * Double(size.width)
+                    let x = (start + speed * t).truncatingRemainder(dividingBy: Double(size.width))
+                    let base = Double((i * i * 29 + i * 83) % 997) / 997.0
+                    let y = base * Double(size.height) + 9.0 * sin(t * 0.6 + seed)
+                    let pulse = 0.5 + 0.5 * sin(t * 2.0 + seed)
+                    let radius: CGFloat = i % 7 == 0 ? 1.55 : 0.85
+                    let rect = CGRect(x: CGFloat(x)-radius, y: CGFloat(y)-radius,
+                                      width: radius*2, height: radius*2)
+                    if i % 7 == 0 {
+                        context.fill(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)),
+                                     with: .color(Color.red.opacity(0.16 * pulse)))
+                    }
+                    context.fill(Path(ellipseIn: rect), with: .color(Color.red.opacity(0.35 + 0.65 * pulse)))
+                }
             }
+            .background(RadialGradient(colors: [Color(red: 0.29, green: 0, blue: 0.03), .black],
+                                       center: .top, startRadius: 0, endRadius: 460))
         }
-        .background(RadialGradient(colors: [Color(red: 0.22, green: 0, blue: 0.03), .black],
-                                   center: .top, startRadius: 0, endRadius: 460))
         .ignoresSafeArea()
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func orbitalLights(_ d: CGFloat, time: Double) -> some View {
+        ZStack {
+            Ellipse().stroke(Color.red, lineWidth: 0.9)
+            ForEach(0..<3, id: \.self) { i in
+                let angle = time * (2.0 * Double.pi / 8.0) + Double(i) * (2.0 * Double.pi / 3.0)
+                Circle().fill(Color.white).frame(width: 5, height: 5)
+                    .shadow(color: .red, radius: 3)
+                    .shadow(color: .red, radius: 6)
+                    .offset(x: d * 0.8 * CGFloat(cos(angle)), y: d * 0.25 * CGFloat(sin(angle)))
+            }
+        }
+        .frame(width: d * 1.6, height: d * 0.5)
+        .shadow(color: .red, radius: 5)
+        .rotationEffect(.degrees(-28))
     }
 
     private func orbitalLogo(_ d: CGFloat) -> some View {
@@ -164,18 +202,9 @@ struct LicenseGateCloudflare<Content: View>: View {
                 .frame(width: d, height: d).clipShape(Circle())
                 .overlay(Circle().stroke(Color.red.opacity(0.65), lineWidth: 0.7))
                 .shadow(color: .red.opacity(0.25), radius: 20)
-            ZStack {
-                Ellipse().stroke(Color.red, lineWidth: 0.9)
-                ForEach(0..<4, id: \.self) { i in
-                    Circle().fill(Color.white).frame(width: 4, height: 4)
-                        .shadow(color: .red, radius: 3)
-                        .offset(x: (i % 2 == 0 ? -0.64 : 0.64) * d,
-                                y: (i < 2 ? -0.15 : 0.15) * d)
-                }
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: orbitalPaused)) { tick in
+                orbitalLights(d, time: reduceOrbitalMotion ? 0.0 : tick.date.timeIntervalSinceReferenceDate)
             }
-            .frame(width: d * 1.6, height: d * 0.5)
-            .shadow(color: .red, radius: 5)
-            .rotationEffect(.degrees(-28))
         }
         .accessibilityHidden(true)
     }
@@ -187,7 +216,7 @@ struct LicenseGateCloudflare<Content: View>: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 30) {
                         orbitalLogo(min(geometry.size.width * 0.54, 220))
-                        VStack(spacing: 20) {
+                        VStack(spacing: 14) {
                             VStack(spacing: 6) {
                                 Text("EXTERNAL").font(.system(size: 32, weight: .heavy, design: .rounded))
                                     .foregroundColor(.red)
@@ -226,10 +255,10 @@ struct LicenseGateCloudflare<Content: View>: View {
                                 }
 
                                 Image(systemName: "arrow.right")
-                                    .font(.system(size: 21, weight: .bold))
+                                    .font(.system(size: 17, weight: .bold))
                             }
 
-                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .frame(maxWidth: 232, minHeight: 44)
                             .foregroundColor(.white)
                             .background(Capsule().fill(Color.black.opacity(0.85)))
                             .overlay(Capsule().stroke(Color.red, lineWidth: 1.5)
@@ -238,16 +267,13 @@ struct LicenseGateCloudflare<Content: View>: View {
                         .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if !message.isEmpty { avisoLogin }
                         }
-                        .padding(.horizontal, 18).padding(.vertical, 28)
-                        .background(LinearGradient(colors: [Color.white.opacity(0.09), Color.red.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .background(Color.black.opacity(0.8))
-                        .clipShape(RoundedRectangle(cornerRadius: 26))
-                        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red.opacity(0.65), lineWidth: 0.8))
+                        .frame(maxWidth: 310)
+                        .padding(.vertical, 6)
+                        .background(Color.clear)
                         Label("\(activeUsersText) usuários ativos", systemImage: "person.2.fill")
                             .font(.subheadline).foregroundColor(.white)
                             .padding(.horizontal, 16).padding(.vertical, 9)
                             .background(Capsule().fill(Color.black))
-                            .overlay(Capsule().stroke(Color.red.opacity(0.7), lineWidth: 0.8))
                     }
                     .padding(20)
                     .frame(maxWidth: 440, minHeight: geometry.size.height)
