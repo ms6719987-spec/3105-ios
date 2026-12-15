@@ -942,6 +942,29 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     private let base = URL(string: "https://teus7x-chat.teus7x.workers.dev")!
     @Published var messages: [TCMessage] = []
     @Published var pin = ""
+    @Published private(set) var chatClosed = false
+    private let lockPrefix = "🔒[FECHADO]"
+    var readOnly: Bool { chatClosed && !isAdmin }
+
+    private func acceptPin(_ value: String) {
+        chatClosed = value.hasPrefix(lockPrefix)
+        pin = chatClosed ? String(value.dropFirst(lockPrefix.count)).trimmingCharacters(in:.whitespacesAndNewlines) : value
+    }
+
+    func updateNotice(_ value: String, closed: Bool) async {
+        guard isAdmin, !sending else { return }
+        let clean = value.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !clean.hasPrefix(lockPrefix) else {
+            error = "Esse início de aviso é reservado para a moderação."
+            return
+        }
+        let next = (closed ? lockPrefix + " " : "") + clean
+        if await adminAction("pin", ["text":next]) {
+            if chatClosed != closed || pin != clean {
+                error = "Não foi possível confirmar a alteração. Confira o aviso e o estado do chat."
+            }
+        }
+    }
     @Published var online = 0
     @Published var profile: TCProfile?
     @Published var avatars: [String:String] = [:]
@@ -1036,7 +1059,7 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
             try checkCurrent(id)
             guard refreshOwner == owner, revision == profileRevision, !profileSaving else { return }
             if msgRevision == messageRevision {
-                messages = s.messages; pin = s.pin; online = s.online; profile = s.me; avatars = s.avatars ?? [:]
+                messages = s.messages; acceptPin(s.pin); online = s.online; profile = s.me; avatars = s.avatars ?? [:]
             } else { refreshPending = true }
         } while refreshPending
     }
@@ -1098,6 +1121,7 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
         return data
     }
     private func sendPayload(_ payload: [String:String]) async -> Bool {
+        guard !readOnly else { error = "Chat fechado pelo administrador."; return false }
         guard !sending else { return false }
         guard ready, !stopped, !token.isEmpty, expiry > Date().timeIntervalSince1970 * 1000 else {
             error = "Reconectando ao chat. Tente enviar novamente em instantes."; return false
@@ -1332,26 +1356,43 @@ struct TeusChatView: View {
     }
 
     private func quoteCard(_ original: TCMessage, own: Bool) -> some View {
-        let tint = own ? Color.white : ink
+        let tint = Color.white
         return VStack(alignment:.leading,spacing:3) {
             Label(original.name,systemImage:"arrowshape.turn.up.left.fill")
                 .font(.caption.bold()).lineLimit(1).foregroundStyle(tint)
             Text(quotedText(original)).font(.caption).lineLimit(2).foregroundStyle(tint.opacity(0.82))
         }
-        .padding(.vertical,7).padding(.horizontal,10)
+        .padding(.vertical,5).padding(.horizontal,8)
         .frame(maxWidth:.infinity,alignment:.leading)
-        .background(own ? Color.black.opacity(0.18) : ink.opacity(0.06),in:RoundedRectangle(cornerRadius:9))
-        .overlay(alignment:.leading) { Capsule().fill(own ? Color.white : accent).frame(width:3) }
+        .background(Color(white:0.15),in:RoundedRectangle(cornerRadius:9))
+        .overlay(RoundedRectangle(cornerRadius:9).stroke(Color(white:0.24),lineWidth:0.7)).overlay(alignment:.leading) { Capsule().fill(Color.gray).frame(width:3) }
     }
 
-    @ViewBuilder private func messageText(_ item: TCMessage) -> some View {
+    private func timeLabel(_ m:TCMessage) -> some View {
+                HStack(spacing:4) {
+                    Text(Date(timeIntervalSince1970:m.created/1000),style:.time)
+                    if m.mine { Image(systemName:"checkmark").accessibilityLabel("Enviada") }
+                }.font(.caption2).monospacedDigit().foregroundStyle(Color.white.opacity(0.72))
+                .frame(alignment:.trailing)
+    }
+
+    private func messageText(_ item: TCMessage) -> some View {
         let parsed = splitReply(item.body)
-        if let id = parsed.id, id < item.id,
-           let original = model.messages.first(where: { $0.id == id }) {
-            quoteCard(original,own:item.mine)
-            Text(parsed.text).font(.body).foregroundStyle(item.mine ? Color.white:ink).textSelection(.enabled)
-        } else {
-            Text(item.body).font(.body).foregroundStyle(item.mine ? Color.white:ink).textSelection(.enabled)
+        let original = model.messages.first { $0.id == parsed.id && $0.id < item.id }
+        let content = original == nil ? item.body : parsed.text
+        let label = Text(content).font(.subheadline).foregroundStyle(Color.white).textSelection(.enabled)
+        return VStack(alignment:.leading,spacing:3) {
+            if let original { quoteCard(original,own:item.mine) }
+            ViewThatFits(in:.horizontal) {
+                HStack(alignment:.lastTextBaseline,spacing:7) {
+                    label
+                    timeLabel(item)
+                }.fixedSize(horizontal:true,vertical:false)
+                VStack(alignment:.trailing,spacing:2) {
+                    label.fixedSize(horizontal:false,vertical:true)
+                    timeLabel(item)
+                }
+            }
         }
     }
 
@@ -1393,7 +1434,7 @@ struct TeusChatView: View {
     }
 
     private let accent = Color(red: 0.94, green: 0.12, blue: 0.22)
-    private var canvas: Color { useLight ? Color(white:0.955) : Color(white:0.034) }
+    private var canvas: Color { useLight ? Color(white:0.955) : Color.black }
     private var bubble: Color { useLight ? .white : Color(red:0.115,green:0.115,blue:0.13) }
     private var ink: Color { useLight ? .black : .white }
     private var ruby: LinearGradient {
@@ -1402,8 +1443,8 @@ struct TeusChatView: View {
     private var header: some View {
         HStack(spacing:8) {
             Button { dismiss() } label: {
-                Image(systemName:"chevron.left").font(.headline).frame(width:32,height:44)
-            }.accessibilityLabel("Voltar")
+                Image(systemName:"xmark").font(.system(size:14,weight:.bold)).frame(width:32,height:32).background(ink.opacity(0.11),in:Circle()).frame(width:44,height:44).contentShape(Rectangle())
+            }.accessibilityLabel("Fechar chat")
             Image("LoginBrand").resizable().scaledToFill().frame(width:38,height:38)
                 .clipShape(Circle()).padding(2).overlay(Circle().stroke(accent,lineWidth:1.5))
             VStack(alignment:.leading,spacing:3) {
@@ -1432,14 +1473,14 @@ struct TeusChatView: View {
             }.accessibilityLabel("Meu perfil")
         }
         .foregroundStyle(ink).padding(.horizontal,10).padding(.vertical,8)
-        .background(useLight ? Color.white : Color(white:0.068))
+        .background(useLight ? Color.white : Color.black)
         .overlay(alignment:.bottom) { Divider() }
     }
 
     private var conversation: some View {
         let messages = model.messages
         return ScrollView {
-            LazyVStack(spacing:12) {
+            LazyVStack(spacing:7) {
                 if model.messages.isEmpty && model.ready {
                     VStack(spacing:10) {
                         Image(systemName:"bubble.left.and.bubble.right.fill").font(.largeTitle).foregroundStyle(ruby)
@@ -1459,7 +1500,7 @@ struct TeusChatView: View {
                 Color.clear.frame(height:1).id("chat-bottom")
             }.padding(.horizontal,12).padding(.vertical,12)
         }.scrollDismissesKeyboard(.interactively)
-        .background(LinearGradient(colors:[accent.opacity(useLight ? 0.04:0.085),canvas,canvas],startPoint:.topLeading,endPoint:.bottomTrailing))
+        .background { TCConversationWallpaper(light:useLight) }
     }
 
     var body: some View {
@@ -1470,9 +1511,9 @@ struct TeusChatView: View {
                     Image(systemName:"pin.fill").foregroundStyle(accent).frame(width:34,height:34).background(accent.opacity(0.12),in:Circle())
                     VStack(alignment:.leading,spacing:3) {
                         Text("AVISO FIXADO").font(.system(size:10,weight:.bold)).tracking(1.1).foregroundStyle(accent)
-                        Text(model.pin).font(.subheadline).foregroundStyle(ink).frame(maxWidth:.infinity,alignment:.leading)
+                        Text(model.pin).font(.subheadline).foregroundStyle(Color.white).frame(maxWidth:.infinity,alignment:.leading)
                     }
-                }.padding(12).background(bubble,in:RoundedRectangle(cornerRadius:16)).padding(.horizontal,12).padding(.top,8)
+                }.padding(12).background(Color(white:0.205),in:RoundedRectangle(cornerRadius:16)).overlay(RoundedRectangle(cornerRadius:16).stroke(Color(white:0.24),lineWidth:0.8)).padding(.horizontal,12).padding(.top,8)
             }
             if !model.error.isEmpty { Text(model.error).font(.caption).foregroundStyle(accent).padding(8).frame(maxWidth:.infinity) }
             if !voice.error.isEmpty { Text(voice.error).font(.caption).foregroundStyle(accent).padding(8).frame(maxWidth:.infinity) }
@@ -1487,6 +1528,17 @@ struct TeusChatView: View {
                         .onAppear { proxy.scrollTo("chat-bottom",anchor:.bottom) }
                         .onChange(of:model.messages.last?.id) { _ in withAnimation(.easeOut(duration:0.18)) { proxy.scrollTo("chat-bottom",anchor:.bottom) } }
                 }
+                if model.readOnly {
+                    Label("Chat fechado pelo administrador", systemImage:"lock.fill")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(ink)
+                        .frame(maxWidth:.infinity).padding(.vertical,16).background(bubble)
+                        .onAppear {
+                            composing = false
+                            showEmoji = false
+                            showStickers = false
+                            if voice.recording { voice.finish() }
+                        }
+                } else {
                 if showEmoji { emojiPanel }
                 if showStickers && !showEmoji {
                     LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:4),spacing:8) {
@@ -1540,6 +1592,7 @@ struct TeusChatView: View {
                         }
                     }.padding(.horizontal,12).padding(.vertical,10).background(canvas).overlay(alignment:.top) { Divider() }
                 }
+            }
             }
         }.background(canvas.ignoresSafeArea()).preferredColorScheme(useLight ? .light:.dark)
             .onChange(of: composing) { focused in if focused { showEmoji = false; showStickers = false } }
@@ -1616,20 +1669,21 @@ struct TeusChatView: View {
         }.frame(width:size,height:size).background(color.opacity(0.8),in:Circle()).clipShape(Circle())
     }
     private func messageRow(_ m:TCMessage) -> some View {
+        let highlightAdmin = m.is_admin == 1 && !m.mine && !model.isAdmin
         let palette:[Color] = [.cyan,.pink,.purple,.green,.orange,.blue]
         let index = m.author.utf8.reduce(0) { ($0+Int($1)) % 6 }
         let color = m.is_admin == 1 ? accent : palette[index]
         return HStack(alignment:.bottom,spacing:8) {
-            if m.mine { Spacer(minLength:42) } else { avatarView(model.avatars[m.author], name:m.name, color:color, size:33) }
-            VStack(alignment:m.mine ? .trailing : .leading,spacing:5) {
+            if m.mine { Spacer(minLength:42) } else { avatarView(model.avatars[m.author], name:m.name, color:color, size:28) }
+            VStack(alignment:m.mine ? .trailing : .leading,spacing:3) {
                 if !m.mine || m.is_admin == 1 {
                     HStack(spacing:6) {
-                        Text(m.name).font(.footnote.bold()).foregroundStyle(m.mine ? Color.white : (useLight ? ink : color)).lineLimit(1)
+                        Text(m.name).font(.caption.bold()).foregroundStyle((m.mine || highlightAdmin) ? Color.white : color).lineLimit(1)
                         if m.is_admin == 1 {
                             Label("ADMIN",systemImage:"checkmark.seal.fill")
                                 .font(.system(size:10,weight:.bold))
-                                .foregroundStyle(Color.white).padding(.horizontal,7).padding(.vertical,3)
-                                .background(m.mine ? Color.black.opacity(0.26) : Color(red:0.74,green:0.035,blue:0.13),in:Capsule())
+                                .foregroundStyle(Color.white).padding(.horizontal,5).padding(.vertical,2)
+                                .background((m.mine || highlightAdmin) ? Color.black.opacity(0.26) : Color(red:0.74,green:0.035,blue:0.13),in:Capsule())
                         }
                     }
                 }
@@ -1643,23 +1697,25 @@ struct TeusChatView: View {
                             if voice.loadingID == m.id { ProgressView().tint(.white).frame(width:36,height:36) }
                             else { Image(systemName:voice.playingID == m.id ? "stop.fill":"play.fill").foregroundStyle(.white).frame(width:36,height:36).background(accent,in:Circle()) }
                         }.disabled(m.audio_available != 1 || voice.recording).accessibilityLabel("Reproduzir áudio")
-                        Image(systemName:"waveform").font(.title2).foregroundStyle(m.mine ? .white:ink)
-                        Text(m.audio_available == 1 ? "0:\(String(format:"%02d",m.duration ?? 0))":"Indisponível").font(.caption).foregroundStyle(m.mine ? .white:ink)
+                        Image(systemName:"waveform").font(.title2).foregroundStyle(Color.white)
+                        Text(m.audio_available == 1 ? "0:\(String(format:"%02d",m.duration ?? 0))":"Indisponível").font(.caption).foregroundStyle(Color.white)
                     }
                 } else {
                     messageText(m)
                 }
-                HStack(spacing:4) {
-                    Text(Date(timeIntervalSince1970:m.created/1000),style:.time)
-                    if m.mine { Image(systemName:"checkmark").accessibilityLabel("Enviada") }
-                }.font(.caption2).monospacedDigit().foregroundStyle(m.mine ? Color.white.opacity(0.88):ink.opacity(0.62))
-                .frame(alignment:.trailing)
+                if m.kind == "sticker" || m.kind == "photo" || m.kind == "audio" {
+                    timeLabel(m)
+                }
             }
-            .padding(.horizontal,14).padding(.vertical,10)
+            .padding(.horizontal,10).padding(.vertical,6)
             .background {
-                let shape = RoundedRectangle(cornerRadius:19,style:.continuous)
-                if m.mine { shape.fill(ruby) }
-                else { shape.fill(bubble).overlay(shape.stroke(ink.opacity(0.06))) }
+                let shape = RoundedRectangle(cornerRadius:14,style:.continuous)
+                if highlightAdmin {
+                    shape.fill(ruby)
+                } else {
+                    shape.fill(Color(white:0.205)).overlay(shape.stroke(Color(white:0.28),lineWidth:0.65))
+                }
+                
             }
             .shadow(color:Color.black.opacity(0.08),radius:4,y:2)
             .frame(maxWidth:285,alignment:m.mine ? .trailing:.leading)
@@ -1690,10 +1746,20 @@ private struct TCAdminPanel: View {
         NavigationStack {
             List {
                 if model.isAdmin {
+                    Section("Permissões do chat") {
+                        Button {
+                            Task { await model.updateNotice(model.pin, closed: !model.chatClosed) }
+                        } label: {
+                            Label(model.chatClosed ? "Reabrir chat" : "Fechar chat para clientes",
+                                  systemImage:model.chatClosed ? "lock.open.fill" : "lock.fill")
+                        }
+                        Text(model.chatClosed ? "Somente administradores podem enviar mensagens." : "Clientes podem enviar mensagens.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Section("Aviso fixado") {
                         TextField("Aviso",text:$pin,axis:.vertical)
-                        Button("Fixar aviso") { Task { await model.adminAction("pin",["text":pin]) } }
-                        Button("Remover aviso") { Task { if await model.adminAction("pin",["text":""]) { pin = "" } } }
+                        Button("Fixar aviso") { Task { await model.updateNotice(pin, closed:model.chatClosed) } }
+                        Button("Remover aviso") { Task { if await model.updateNotice("", closed:model.chatClosed) { pin = "" } } }
                     }
                     Section("Mensagem oficial") {
                         TextField("Mensagem do ADMIN",text:$notice,axis:.vertical)
@@ -2322,3 +2388,40 @@ private struct CommunityLinksButton: View {
         }
     }
 }
+
+private struct TCConversationWallpaper: View {
+    let light: Bool
+    private let ruby = Color(white:0.48)
+
+    var body: some View {
+        GeometryReader { geometry in
+            let radius = max(geometry.size.width, geometry.size.height * 0.72)
+            ZStack {
+                LinearGradient(colors: light
+                    ? [Color(red:1, green:0.94, blue:0.95), Color(white:0.965), Color(red:0.98,green:0.92,blue:0.94)]
+                    : [Color.black, Color.black, Color.black],
+                    startPoint:.topLeading, endPoint:.bottomTrailing)
+                RadialGradient(colors:[ruby.opacity(light ? 0.09 : 0.035), .clear],
+                    center:UnitPoint(x:1.06,y:0.22),startRadius:0,endRadius:radius*0.78)
+                RadialGradient(colors:[ruby.opacity(light ? 0.08 : 0.025), .clear],
+                    center:UnitPoint(x:-0.07,y:0.87),startRadius:0,endRadius:radius*0.68)
+                Canvas { context, size in
+                    let w = size.width
+                    let h = size.height
+                    for i in 0..<19 {
+                        let t = CGFloat(i)/18
+                        var line = Path()
+                        line.move(to:CGPoint(x:-0.08*w, y:h*(0.59 + t*0.45)))
+                        line.addCurve(to:CGPoint(x:1.08*w, y:h*(0.04 + t*0.38)),
+                            control1:CGPoint(x:0.32*w,y:h*(0.18 + t*0.76)),
+                            control2:CGPoint(x:0.74*w,y:h*(0.92 - t*0.43)))
+                        let alpha = (light ? 0.11 : 0.21) * (1 - abs(Double(t)-0.5)*1.65)
+                        context.stroke(line, with:.color(ruby.opacity(alpha)),lineWidth:0.8)
+                    }
+                }
+            }
+        }
+        .clipped().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
