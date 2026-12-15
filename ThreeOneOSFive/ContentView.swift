@@ -608,6 +608,7 @@ private struct RoyalDashboardView: View {
         if recursos.catalogoCompleto && onlineIDs.count == recursos.pacotes3105.count {
             var mudou = false
             for item in patchStore.items where !ids.contains(item.id) && recursos.gerenciado(item) {
+                guard DevicePatchService.latestReceipt(projectID: item.id) == nil else { recursos.pendente(); continue }
                 do {
                     try PatchProjectLibrary.delete(item)
                     mudou = true
@@ -1943,12 +1944,27 @@ final class RecursosOnlineSync: ObservableObject {
         return fonte == origem(data)
     }
     func pendente() {
-        let aviso = "Pacote ativo ou local preservado."
+        let aviso = "Arquivo ativo ou local preservado. Desative os ativos e toque em Atualizar."
         if erro != aviso { erro = aviso }
     }
     var deveConferirServidor = false
     private(set) var pacotes3105: [URL] = []
     @Published private(set) var revisao3105 = 0
+    private struct EstadoVazio: Decodable {
+        let app: String
+        let vazio: Bool
+    }
+    private func confirmarVazio(_ app: String, key: String, device: String) async throws -> Bool {
+        var req = URLRequest(url: URL(string: "https://teus7x-api.teus7x.workers.dev/validate")!,
+                             cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(["key":key, "device":device, "confirmarVazio":app])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
+        let state = try JSONDecoder().decode(EstadoVazio.self, from: data)
+        return state.app == app && state.vazio
+    }
     private struct Item: Decodable { let nome: String }
 
     struct SkinPhoto: Codable {
@@ -2068,6 +2084,9 @@ final class RecursosOnlineSync: ObservableObject {
                 request.setValue(Data(key.utf8).base64EncodedString(), forHTTPHeaderField: "x-license-key")
                 request.setValue(device, forHTTPHeaderField: "x-device-id")
                 let (data, response) = try await URLSession.shared.data(for: request)
+                if nome == "catalogo", (response as? HTTPURLResponse)?.statusCode == 409 {
+                    return Data("[]".utf8) // A confirmação independente abaixo continua obrigatória.
+                }
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
                 return data
             }
@@ -2075,6 +2094,12 @@ final class RecursosOnlineSync: ObservableObject {
             guard Set(items.map { $0.nome.lowercased() }).count == items.count,
                   items.allSatisfy({ !$0.nome.isEmpty && !$0.nome.contains("/") && !$0.nome.contains("\\") && !$0.nome.contains("\0") }) else {
                 throw URLError(.cannotParseResponse)
+            }
+            if items.isEmpty {
+                guard try await confirmarVazio(projeto, key: key, device: device) else {
+                    erro = "Catálogo vazio ainda não confirmado pelo painel. Tente atualizar novamente."
+                    return
+                }
             }
             let raiz = pasta.deletingLastPathComponent()
             let temporaria = raiz.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -2147,7 +2172,7 @@ final class RecursosOnlineSync: ObservableObject {
                 return
             }
             let pacotes = baixados.filter { ($0 as NSString).pathExtension.lowercased() == "3105" }
-            guard !items.isEmpty, !pacotes.isEmpty else {
+            guard items.isEmpty || !pacotes.isEmpty else {
                 erro = "O catálogo não trouxe pacotes .3105 válidos. Os arquivos atuais foram mantidos."
                 return
             }
