@@ -227,8 +227,7 @@ struct LicenseGateCloudflare<Content: View>: View {
 
                             .frame(maxWidth: 232, minHeight: 44)
                             .foregroundColor(.white)
-                            .background(Capsule().fill(Color.black.opacity(0.85)))
-                            .overlay(Capsule().stroke(Color.gray, lineWidth: 1.5))
+                            .background(Capsule().fill(Color.red))
                         }
                         .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if !message.isEmpty { avisoLogin }
@@ -236,10 +235,7 @@ struct LicenseGateCloudflare<Content: View>: View {
                         .frame(maxWidth: 310)
                         .padding(.vertical, 6)
                         .background(Color.clear)
-                        Label("\(activeUsersText) usuários ativos", systemImage: "person.2.fill")
-                            .font(.subheadline).foregroundColor(.red)
-                            .padding(.horizontal, 16).padding(.vertical, 9)
-                            .background(Capsule().fill(Color.black))
+                        TeusActiveUsersBadge(count: activeUsersText)
                     }
                     .padding(20)
                     .frame(maxWidth: 440, minHeight: geometry.size.height)
@@ -409,9 +405,39 @@ struct TeusOrbitalSky: View {
             .background(RadialGradient(colors: [Color(red: 0.29, green: 0, blue: 0.03), .black],
                                        center: .top, startRadius: 0, endRadius: 460))
         }
-        .ignoresSafeArea()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: .all)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
+}
+
+
+struct TeusActiveUsersBadge: View {
+    let count: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "key.fill")
+                .font(.system(size: 12, weight: .bold))
+                .rotationEffect(.degrees(-45))
+                .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
+                .accessibilityHidden(true)
+            Text(count)
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.white)
+            Text("ATIVOS")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.7)
+                .foregroundStyle(Color(white: 0.72))
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(Capsule().fill(Color(white: 0.105)))
+        .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
+        .accessibilityElement(children: .combine)
+    }
 }
