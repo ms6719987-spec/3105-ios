@@ -951,19 +951,21 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
         pin = chatClosed ? String(value.dropFirst(lockPrefix.count)).trimmingCharacters(in:.whitespacesAndNewlines) : value
     }
 
-    func updateNotice(_ value: String, closed: Bool) async {
-        guard isAdmin, !sending else { return }
+    @discardableResult
+    func updateNotice(_ value: String, closed: Bool) async -> Bool {
+        guard isAdmin, !sending else { return false }
         let clean = value.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !clean.hasPrefix(lockPrefix) else {
             error = "Esse início de aviso é reservado para a moderação."
-            return
+            return false
         }
         let next = (closed ? lockPrefix + " " : "") + clean
-        if await adminAction("pin", ["text":next]) {
-            if chatClosed != closed || pin != clean {
-                error = "Não foi possível confirmar a alteração. Confira o aviso e o estado do chat."
-            }
+        guard await adminAction("pin", ["text":next]) else { return false }
+        guard chatClosed == closed, pin == clean else {
+            error = "Não foi possível confirmar a alteração. Confira o aviso e o estado do chat."
+            return false
         }
+        return true
     }
     @Published var online = 0
     @Published var profile: TCProfile?
