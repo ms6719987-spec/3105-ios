@@ -58,11 +58,6 @@
 	<string>3105 needs access to documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>3105 needs access to photos for wallpaper customization.</string>
-	<key>UIAppFonts</key>
-	<array>
-		<string>Fonts/Montserrat-Bold.ttf</string>
-		<string>Fonts/Montserrat-Regular.ttf</string>
-	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

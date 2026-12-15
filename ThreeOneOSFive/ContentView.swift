@@ -123,57 +123,6 @@ struct ContentView: View {
         CallProtectedDashboard()
     }
 
-    @ViewBuilder
-    private func sectionContent(_ section: AppSection) -> some View {
-        switch section {
-        case .home:
-            RepositoryHomeView(
-                onOpenSettings: openSettings,
-                onOpenLogs: openLogs
-            )
-        case .new:
-            RepositoryNewView(
-                onOpenSettings: openSettings,
-                onOpenLogs: openLogs
-            )
-        case .sources:
-            RepositorySourcesView(
-                onOpenSettings: openSettings,
-                onOpenLogs: openLogs
-            )
-        case .installed:
-            PatchProjectsView(
-                onOpenSettings: openSettings,
-                onOpenLogs: openLogs
-            )
-        case .files:
-            AppDataBrowserView(
-                tabSession: filesTabSession,
-                onOpenSettings: openSettings,
-                onOpenLogs: openLogs
-            )
-        case .search:
-            RepositorySearchView(
-                onOpenSettings: openSettings,
-                onOpenLogs: openLogs
-            )
-        }
-    }
-
-    private var tabSelection: Binding<Int> {
-        Binding(
-            get: { tabNavigation.selectedTab },
-            set: { tabNavigation.select($0) }
-        )
-    }
-
-    private var filesTabSession: Binding<FilesTabSession> {
-        Binding(
-            get: { tabNavigation.filesTabs },
-            set: { tabNavigation.setFilesTabs($0) }
-        )
-    }
-
     private var featureVisibility: FeatureVisibility {
         FeatureVisibility(developerModeEnabled: developerModeActive)
     }
@@ -188,65 +137,8 @@ struct ContentView: View {
 #endif
     }
 
-    private var selectedVisibleSection: AppSection {
-        let selected = AppSection(rawValue: tabNavigation.selectedTab)
-        return selected.flatMap {
-            featureVisibility.isVisible($0) ? $0 : nil
-        } ?? .installed
-    }
 
-    private func openSettings() {
-        showSettings = true
-    }
-
-    private func openLogs() {
-        showLogs = true
-    }
 }
-
-private struct CompactTabLabel: View {
-    let title: String
-    let systemImage: String
-
-    @ViewBuilder
-    var body: some View {
-        if let image = UIImage(
-            systemName: systemImage,
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-        )?.withRenderingMode(.alwaysTemplate) {
-            Image(uiImage: image)
-        } else {
-            Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .medium))
-        }
-        Text(title)
-    }
-}
-
-private extension AppSection {
-    var titleKey: String {
-        switch self {
-        case .home: return "tab.home"
-        case .new: return "tab.new"
-        case .sources: return "tab.sources"
-        case .installed: return "tab.installed"
-        case .files: return "tab.files"
-        case .search: return "tab.search"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .home: return "house.fill"
-        case .new: return "clock.fill"
-        case .sources: return "shippingbox.fill"
-        case .installed: return "tray.full.fill"
-        case .files: return "folder.fill"
-        case .search: return "magnifyingglass"
-        }
-    }
-}
-
 
 // Custom dashboard presentation. Existing Installed functionality remains available.
 private struct RoyalDashboardView: View {
@@ -278,6 +170,7 @@ private struct RoyalDashboardView: View {
     }
 
     private struct ListedFile: Identifiable {
+        var sourceName: String = ""
         let id: String
         let name: String
     }
@@ -339,9 +232,9 @@ private struct RoyalDashboardView: View {
             if let data = try? PatchProjectLibrary.readPackage(at: url),
                let summary = try? PatchPackageCodec.inspect(data),
                let existing = patchStore.items.first(where: { $0.id == summary.packageID && $0.project != nil }) {
-                return ListedFile(id: "project-\(existing.id)", name: cleanPatchName(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " APOSTADO", with: "")))
+                return ListedFile(sourceName: url.lastPathComponent, id: "project-\(existing.id)", name: cleanPatchName(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " APOSTADO", with: "")))
             }
-            return ListedFile(id: url.path, name: cleanPatchName(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " APOSTADO", with: "")))
+            return ListedFile(sourceName: url.lastPathComponent, id: url.path, name: cleanPatchName(url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " APOSTADO", with: "")))
         }
         let installed = patchStore.items.compactMap { item -> ListedFile? in
             guard let project = item.project, item.canInspectContents,
@@ -578,19 +471,19 @@ private struct RoyalDashboardView: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(listedFiles) { file in
+                            let photo = selectedCategory == "TEXTURA" ? recursos.skin(file.sourceName) : nil
+                            let title = photo?.titulo ?? ""
                             Button {
                                 activateListedFile(file)
                             } label: {
                                 HStack(spacing: 14) {
-                                    Image(selectedCategory == "TEXTURA" ? (["PERS - DIMITRI": "DimitriSkin", "PERS - ALOK 22": "Alok22Skin", "PERS - ALOK 2": "AlokSkin", "PERS - SANTINO": "SantinoSkin"][file.name] ?? "HSCardIcon") : "HSCardIcon")
-                                        .resizable()
-                                        .scaledToFit()
+                                    CatalogSkinIcon(photo: photo, texture: selectedCategory == "TEXTURA")
                                         .padding(2)
                                         .frame(width: selectedCategory == "TEXTURA" ? 64 : 47, height: selectedCategory == "TEXTURA" ? 80 : 47)
                                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
                                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(outline.opacity(selectedCategory == "TEXTURA" ? 0 : 0.8), lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(file.name == "PERS - ALOK 22" ? "PERS - ALOK 2" : file.name)
+                                        Text(title.isEmpty ? (file.name == "PERS - ALOK 22" ? "PERS - ALOK 2" : file.name) : title)
                                             .font(.system(size: 14, weight: .black, design: .rounded))
                                             .tracking(0.3)
                                             .foregroundStyle(.white)
@@ -890,18 +783,7 @@ private struct RoyalDashboardView: View {
 
     }
 
-    private func heading(_ symbol: String, _ title: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .bold))
-                .foregroundStyle(red).frame(width: 55, height: 55)
-                .background(red.opacity(0.12), in: RoundedRectangle(cornerRadius: 17))
-                .overlay(RoundedRectangle(cornerRadius: 17).stroke(outline))
-            Text(title).font(.custom("Montserrat-Bold", size: 18))
-                .tracking(2).foregroundStyle(.white).minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
-            Circle().fill(red).frame(width: 8, height: 8)
-        }
-    }
+
 }
 
 private enum SharedLEDClock {
@@ -2069,8 +1951,89 @@ final class RecursosOnlineSync: ObservableObject {
     @Published private(set) var revisao3105 = 0
     private struct Item: Decodable { let nome: String }
 
+    struct SkinPhoto: Codable {
+        let nome: String
+        let titulo: String
+        let jpg: Data
+        let rev: String
+    }
+    private struct SkinDelta: Decodable {
+        let rev: String
+        let nome: String?
+        let titulo: String?
+        let jpg: Data?
+    }
+    private struct PhotoPage: Decodable {
+        let fotos: [SkinDelta]
+        let cursor: String?
+    }
+    private struct PhotoQuery: Encodable {
+        let key: String
+        let device: String
+        let fotosApp: String
+        let conhecidas: [String: Bool]
+        let cursor: String?
+    }
+    @Published private var photos: [String: SkinPhoto] = [:]
+    private var requestedPhotos = false
+    private var photoJob: Task<Void, Never>?
+    func skin(_ filename: String) -> SkinPhoto? {
+        photos[filename.precomposedStringWithCanonicalMapping.lowercased()]
+    }
+    private func refreshPhotos(app: String, key: String, device: String, manual: Bool) {
+        guard manual || !requestedPhotos else { return }
+        requestedPhotos = true
+        photoJob?.cancel()
+        photoJob = Task { [weak self] in
+            guard let self else { return }
+            let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("skin-photos-" + app + ".json")
+            if photos.isEmpty, let file, let raw = try? Data(contentsOf: file),
+               let saved = try? JSONDecoder().decode([String: SkinPhoto].self, from: raw) {
+                photos = saved
+            }
+            let prior = Dictionary(photos.values.map { ($0.rev, $0) }, uniquingKeysWith: { a, _ in a })
+            var updated: [String: SkinPhoto] = [:]
+            var cursor: String?
+            var seen = Set<String>()
+            do {
+                repeat {
+                    try Task.checkCancellation()
+                    var req = URLRequest(url: URL(string: "https://teus7x-api.teus7x.workers.dev/validate")!,
+                                         cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+                    req.httpMethod = "POST"
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    req.httpBody = try JSONEncoder().encode(PhotoQuery(key: key, device: device, fotosApp: app,
+                        conhecidas: prior.mapValues { _ in true }, cursor: cursor))
+                    let (raw, response) = try await URLSession.shared.data(for: req)
+                    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                    let page = try JSONDecoder().decode(PhotoPage.self, from: raw)
+                    for item in page.fotos {
+                        let photo: SkinPhoto
+                        if let cached = prior[item.rev] { photo = cached }
+                        else if let nome = item.nome, let data = item.jpg, data.count <= 75000,
+                                let image = UIImage(data: data), image.size.width == 256, image.size.height == 256 {
+                            photo = SkinPhoto(nome: nome, titulo: item.titulo ?? "", jpg: data, rev: item.rev)
+                        } else { throw URLError(.cannotDecodeContentData) }
+                        updated[photo.nome.precomposedStringWithCanonicalMapping.lowercased()] = photo
+                    }
+                    cursor = page.cursor
+                    if let cursor, !seen.insert(cursor).inserted { throw URLError(.badServerResponse) }
+                } while cursor != nil
+                try Task.checkCancellation()
+                photos = updated
+                if let file, let bytes = try? JSONEncoder().encode(updated) {
+                    try? bytes.write(to: file, options: .atomic)
+                }
+            } catch {
+                if !Task.isCancelled { requestedPhotos = false }
+            }
+        }
+    }
+
     func atualizar(projeto: String, key: String, device: String, manual: Bool) async {
         guard !carregando, !key.isEmpty, !device.isEmpty, ["3105", "3106"].contains(projeto) else { return }
+        if manual || !deveConferirServidor { refreshPhotos(app: projeto, key: key, device: device, manual: manual) }
         carregando = true
         erro = ""
         defer { carregando = false }
@@ -2435,3 +2398,23 @@ private struct TCConversationWallpaper: View {
     }
 }
 
+
+private struct CatalogSkinIcon: View {
+    let photo: RecursosOnlineSync.SkinPhoto?
+    let texture: Bool
+    var body: some View {
+        Group {
+            if let photo, let image = UIImage(data: photo.jpg) {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: 60, height: 60)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else if texture {
+                Image("LoginBrand").resizable().interpolation(.high).scaledToFit()
+                    .frame(width: 60, height: 60)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                Image("HSCardIcon").resizable().scaledToFit()
+            }
+        }.accessibilityHidden(true)
+    }
+}
