@@ -1361,8 +1361,8 @@ struct TeusChatView: View {
         let tint = Color.white
         return VStack(alignment:.leading,spacing:3) {
             Label(original.name,systemImage:"arrowshape.turn.up.left.fill")
-                .font(.caption.bold()).lineLimit(1).foregroundStyle(tint)
-            Text(quotedText(original)).font(.caption).lineLimit(2).foregroundStyle(tint.opacity(0.82))
+                .font(.footnote.bold()).lineLimit(1).foregroundStyle(tint)
+            Text(quotedText(original)).font(.subheadline).lineLimit(2).foregroundStyle(tint.opacity(0.82))
         }
         .padding(.vertical,5).padding(.horizontal,8)
         .frame(maxWidth:.infinity,alignment:.leading)
@@ -1374,7 +1374,7 @@ struct TeusChatView: View {
                 HStack(spacing:4) {
                     Text(Date(timeIntervalSince1970:m.created/1000),style:.time)
                     if m.mine { Image(systemName:"checkmark").accessibilityLabel("Enviada") }
-                }.font(.caption2).monospacedDigit().foregroundStyle(Color.white.opacity(0.72))
+                }.font(.caption).monospacedDigit().foregroundStyle(Color.white.opacity(0.82))
                 .frame(alignment:.trailing)
     }
 
@@ -1382,7 +1382,7 @@ struct TeusChatView: View {
         let parsed = splitReply(item.body)
         let original = model.messages.first { $0.id == parsed.id && $0.id < item.id }
         let content = original == nil ? item.body : parsed.text
-        let label = Text(content).font(.subheadline).foregroundStyle(Color.white).textSelection(.enabled)
+        let label = Text(content).font(.body).foregroundStyle(Color.white).textSelection(.enabled)
         return VStack(alignment:.leading,spacing:3) {
             if let original { quoteCard(original,own:item.mine) }
             ViewThatFits(in:.horizontal) {
@@ -1680,7 +1680,7 @@ struct TeusChatView: View {
             VStack(alignment:m.mine ? .trailing : .leading,spacing:3) {
                 if !m.mine || m.is_admin == 1 {
                     HStack(spacing:6) {
-                        Text(m.name).font(.caption.bold()).foregroundStyle((m.mine || highlightAdmin) ? Color.white : color).lineLimit(1)
+                        Text(m.name).font(.subheadline.bold()).foregroundStyle((m.mine || highlightAdmin) ? Color.white : color).lineLimit(1)
                         if m.is_admin == 1 {
                             Label("ADMIN",systemImage:"checkmark.seal.fill")
                                 .font(.system(size:10,weight:.bold))
@@ -1712,7 +1712,9 @@ struct TeusChatView: View {
             .padding(.horizontal,10).padding(.vertical,6)
             .background {
                 let shape = RoundedRectangle(cornerRadius:14,style:.continuous)
-                if highlightAdmin {
+                if m.mine {
+                    shape.fill(Color(red:0.025,green:0.42,blue:0.265))
+                } else if highlightAdmin {
                     shape.fill(ruby)
                 } else {
                     shape.fill(Color(white:0.205)).overlay(shape.stroke(Color(white:0.28),lineWidth:0.65))
