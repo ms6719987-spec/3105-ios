@@ -279,7 +279,7 @@ private struct RoyalDashboardView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            TeusOrbitalSky()
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel

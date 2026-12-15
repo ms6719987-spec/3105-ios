@@ -149,37 +149,6 @@ struct LicenseGateCloudflare<Content: View>: View {
         reduceOrbitalMotion || orbitalPhase != .active
     }
 
-    private var orbitalSky: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: orbitalPaused)) { tick in
-            let t = reduceOrbitalMotion ? 0.0 : tick.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in
-                guard size.width > 0, size.height > 0 else { return }
-                for i in 1...220 {
-                    let seed = Double(i)
-                    let speed = Double(8 + i % 21)
-                    let start = Double((i * 137) % 293) / 293.0 * Double(size.width)
-                    let x = (start + speed * t).truncatingRemainder(dividingBy: Double(size.width))
-                    let base = Double((i * i * 29 + i * 83) % 997) / 997.0
-                    let y = base * Double(size.height) + 9.0 * sin(t * 0.6 + seed)
-                    let pulse = 0.5 + 0.5 * sin(t * 2.0 + seed)
-                    let radius: CGFloat = i % 7 == 0 ? 1.55 : 0.85
-                    let rect = CGRect(x: CGFloat(x)-radius, y: CGFloat(y)-radius,
-                                      width: radius*2, height: radius*2)
-                    if i % 7 == 0 {
-                        context.fill(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)),
-                                     with: .color(Color.red.opacity(0.16 * pulse)))
-                    }
-                    context.fill(Path(ellipseIn: rect), with: .color(Color.red.opacity(0.35 + 0.65 * pulse)))
-                }
-            }
-            .background(RadialGradient(colors: [Color(red: 0.29, green: 0, blue: 0.03), .black],
-                                       center: .top, startRadius: 0, endRadius: 460))
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     private func orbitalLights(_ d: CGFloat, time: Double) -> some View {
         ZStack {
             Ellipse().stroke(Color.red, lineWidth: 0.9)
@@ -212,7 +181,7 @@ struct LicenseGateCloudflare<Content: View>: View {
     private var loginScreen: some View {
         GeometryReader { geometry in
             ZStack {
-                orbitalSky
+                TeusOrbitalSky()
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 30) {
                         orbitalLogo(min(geometry.size.width * 0.54, 220))
@@ -254,15 +223,12 @@ struct LicenseGateCloudflare<Content: View>: View {
                                         .tracking(0.5)
                                 }
 
-                                Image(systemName: "arrow.right")
-                                    .font(.system(size: 17, weight: .bold))
                             }
 
                             .frame(maxWidth: 232, minHeight: 44)
                             .foregroundColor(.white)
                             .background(Capsule().fill(Color.black.opacity(0.85)))
-                            .overlay(Capsule().stroke(Color.red, lineWidth: 1.5)
-                                .shadow(color: .red, radius: 5))
+                            .overlay(Capsule().stroke(Color.gray, lineWidth: 1.5))
                         }
                         .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if !message.isEmpty { avisoLogin }
@@ -271,7 +237,7 @@ struct LicenseGateCloudflare<Content: View>: View {
                         .padding(.vertical, 6)
                         .background(Color.clear)
                         Label("\(activeUsersText) usuários ativos", systemImage: "person.2.fill")
-                            .font(.subheadline).foregroundColor(.white)
+                            .font(.subheadline).foregroundColor(.red)
                             .padding(.horizontal, 16).padding(.vertical, 9)
                             .background(Capsule().fill(Color.black))
                     }
@@ -407,4 +373,45 @@ struct LicenseGateCloudflare<Content: View>: View {
             message = error is URLError ? "Falha de conexão. Tente novamente." : "Resposta inválida do servidor. Tente novamente."
         }
     }
+}
+
+struct TeusOrbitalSky: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceOrbitalMotion
+    @Environment(\.scenePhase) private var orbitalPhase
+
+    private var orbitalPaused: Bool {
+        reduceOrbitalMotion || orbitalPhase != .active
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: orbitalPaused)) { tick in
+            let t = reduceOrbitalMotion ? 0.0 : tick.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                guard size.width > 0, size.height > 0 else { return }
+                for i in 1...220 {
+                    let seed = Double(i)
+                    let speed = Double(8 + i % 21)
+                    let start = Double((i * 137) % 293) / 293.0 * Double(size.width)
+                    let x = (start + speed * t).truncatingRemainder(dividingBy: Double(size.width))
+                    let base = Double((i * i * 29 + i * 83) % 997) / 997.0
+                    let y = base * Double(size.height) + 9.0 * sin(t * 0.6 + seed)
+                    let pulse = 0.5 + 0.5 * sin(t * 2.0 + seed)
+                    let radius: CGFloat = i % 7 == 0 ? 1.55 : 0.85
+                    let rect = CGRect(x: CGFloat(x)-radius, y: CGFloat(y)-radius,
+                                      width: radius*2, height: radius*2)
+                    if i % 7 == 0 {
+                        context.fill(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)),
+                                     with: .color(Color.red.opacity(0.16 * pulse)))
+                    }
+                    context.fill(Path(ellipseIn: rect), with: .color(Color.red.opacity(0.35 + 0.65 * pulse)))
+                }
+            }
+            .background(RadialGradient(colors: [Color(red: 0.29, green: 0, blue: 0.03), .black],
+                                       center: .top, startRadius: 0, endRadius: 460))
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
 }
