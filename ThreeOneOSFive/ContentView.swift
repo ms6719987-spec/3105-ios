@@ -2395,33 +2395,39 @@ private struct CommunityLinksButton: View {
 
 private struct TCConversationWallpaper: View {
     let light: Bool
-    private let ruby = Color(white:0.48)
+    private static let icons = [
+        "gamecontroller", "star", "paperplane", "bubble.left", "crown",
+        "bolt", "message", "sparkles", "headphones", "heart",
+        "music.note", "moon.stars", "target", "bubble.left.and.bubble.right", "die.face.5"
+    ]
 
     var body: some View {
-        GeometryReader { geometry in
-            let radius = max(geometry.size.width, geometry.size.height * 0.72)
-            ZStack {
-                LinearGradient(colors: light
-                    ? [Color(red:1, green:0.94, blue:0.95), Color(white:0.965), Color(red:0.98,green:0.92,blue:0.94)]
-                    : [Color.black, Color.black, Color.black],
-                    startPoint:.topLeading, endPoint:.bottomTrailing)
-                RadialGradient(colors:[ruby.opacity(light ? 0.09 : 0.035), .clear],
-                    center:UnitPoint(x:1.06,y:0.22),startRadius:0,endRadius:radius*0.78)
-                RadialGradient(colors:[ruby.opacity(light ? 0.08 : 0.025), .clear],
-                    center:UnitPoint(x:-0.07,y:0.87),startRadius:0,endRadius:radius*0.68)
-                Canvas { context, size in
-                    let w = size.width
-                    let h = size.height
-                    for i in 0..<19 {
-                        let t = CGFloat(i)/18
-                        var line = Path()
-                        line.move(to:CGPoint(x:-0.08*w, y:h*(0.59 + t*0.45)))
-                        line.addCurve(to:CGPoint(x:1.08*w, y:h*(0.04 + t*0.38)),
-                            control1:CGPoint(x:0.32*w,y:h*(0.18 + t*0.76)),
-                            control2:CGPoint(x:0.74*w,y:h*(0.92 - t*0.43)))
-                        let alpha = (light ? 0.11 : 0.21) * (1 - abs(Double(t)-0.5)*1.65)
-                        context.stroke(line, with:.color(ruby.opacity(alpha)),lineWidth:0.8)
-                    }
+        Canvas { context, size in
+            let area = CGRect(origin: .zero, size: size)
+            context.fill(Path(area), with: .color(light ? Color(white: 0.96) : Color.black))
+            let tint: Color = light ? Color(white: 0.81) : Color(white: 0.16)
+            let symbols = Self.icons.map { name -> GraphicsContext.ResolvedImage in
+                var image = context.resolve(Image(systemName: name))
+                image.shading = .color(tint)
+                return image
+            }
+            let rows = Int(size.height / 45) + 2
+            let columns = Int(size.width / 53) + 2
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let seed = row * 37 + column * 17 + row * column * 3
+                    let symbol = symbols[(row * 7 + column * 4 + row / 3) % symbols.count]
+                    let x = CGFloat(column * 53 + (row % 2) * 26 + seed % 9 - 4)
+                    let y = CGFloat(row * 45 + 18 + (seed * 5) % 11 - 5)
+                    let side = CGFloat(17 + (seed * 7) % 10)
+                    let scale = side / max(1, max(symbol.size.width, symbol.size.height))
+                    let w = symbol.size.width * scale
+                    let h = symbol.size.height * scale
+                    var tile = context
+                    tile.translateBy(x: x, y: y)
+                    tile.rotate(by: .degrees(Double((seed * 13) % 55 - 27)))
+                    tile.opacity = 0.72 + Double(seed % 5) * 0.07
+                    tile.draw(symbol, in: CGRect(x: -w/2, y: -h/2, width: w, height: h))
                 }
             }
         }
