@@ -57,8 +57,6 @@
 		3105D249 /* WiFiSharePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105D149; };
 		3105D24A /* WiFiShareServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105D14A; };
 		3105D24B /* WiFiShareConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105D14B; };
-		3105D24D /* UnlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105D14D; };
-		3105D24E /* UnlockBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105D14E; };
 		3106Q101 /* LaunchServicesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106Q100; };
 		3105B214 /* PatchProjectModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105B114; };
 		3105B215 /* PatchPackageCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105B115; };
@@ -127,7 +125,6 @@
 		3106T201 /* TempSpaceRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106T101; };
 		3106T202 /* TextPagination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106T102; };
 		3106T210 /* PaginatedTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106T110; };
-		3106T211 /* DiagnosticReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106T111; };
 		3106T400 /* MigrationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106T300; };
 		3106T401 /* MigrationTreeScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106T301; };
 		3106T402 /* MigrationFileCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106T302; };
@@ -227,8 +224,6 @@
 		3105D149 /* WiFiSharePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiSharePolicy.swift; sourceTree = "<group>"; };
 		3105D14A /* WiFiShareServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiShareServer.swift; sourceTree = "<group>"; };
 		3105D14B /* WiFiShareConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiShareConnection.swift; sourceTree = "<group>"; };
-		3105D14D /* UnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnlockView.swift; sourceTree = "<group>"; };
-		3105D14E /* UnlockBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnlockBanner.swift; sourceTree = "<group>"; };
 		3106Q100 /* LaunchServicesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchServicesStore.swift; sourceTree = "<group>"; };
 		3105B114 /* PatchProjectModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchProjectModels.swift; sourceTree = "<group>"; };
 		3105B115 /* PatchPackageCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchPackageCodec.swift; sourceTree = "<group>"; };
@@ -304,7 +299,6 @@
 		3106T101 /* TempSpaceRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TempSpaceRegistry.swift; sourceTree = "<group>"; };
 		3106T102 /* TextPagination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextPagination.swift; sourceTree = "<group>"; };
 		3106T110 /* PaginatedTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaginatedTextView.swift; sourceTree = "<group>"; };
-		3106T111 /* DiagnosticReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticReportView.swift; sourceTree = "<group>"; };
 		3106T300 /* MigrationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationModels.swift; sourceTree = "<group>"; };
 		3106T301 /* MigrationTreeScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationTreeScanner.swift; sourceTree = "<group>"; };
 		3106T302 /* MigrationFileCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationFileCopy.swift; sourceTree = "<group>"; };
@@ -422,9 +416,6 @@
 				3106S102 /* PlistEditorView.swift */,
 				3106S103 /* FileInfoView.swift */,
 				3106T110 /* PaginatedTextView.swift */,
-				3106T111 /* DiagnosticReportView.swift */,
-				3105D14D /* UnlockView.swift */,
-				3105D14E /* UnlockBanner.swift */,
 			);
 			path = views;
 			sourceTree = "<group>";
@@ -729,7 +720,6 @@
 				3106T201,
 				3106T202,
 				3106T210,
-				3106T211,
 				3106T400,
 				3106T401,
 				3106T402,
@@ -762,8 +752,6 @@
 				3105D249,
 				3105D24A,
 				3105D24B,
-				3105D24D,
-				3105D24E,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -965,6 +953,8 @@
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				DEAD_CODE_STRIPPING = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Osize";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;

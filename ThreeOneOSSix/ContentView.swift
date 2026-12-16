@@ -14,38 +14,18 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            RoyalDashboardView()
+            CallProtectedDashboard()
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
+        .overlay(alignment: .top) {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    Image(systemName: "key.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .rotationEffect(.degrees(-45))
-                        .foregroundStyle(Color(red: 0.24, green: 0.82, blue: 0.37))
-                        .accessibilityHidden(true)
-                    Text(licenseActiveUsers)
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.white)
-                    Text("ATIVOS")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(0.7)
-                        .foregroundStyle(Color(white: 0.72))
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 10)
-                .frame(height: 26)
-                .background(Capsule().fill(Color(white: 0.105)))
-                .overlay { Capsule().strokeBorder(Color(white: 0.22), lineWidth: 1) }
-                .accessibilityElement(children: .combine)
+                TeusActiveUsersBadge(count: licenseActiveUsers)
                 .accessibilityIdentifier("topActiveUsersCounter")
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity)
-            .background(Color.black)
+            .background(Color.clear)
         }
         .overlay(alignment: .bottomTrailing) {
             Button { showChat = true } label: {
@@ -133,6 +113,31 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
     private let base = URL(string: "https://teus7x-chat.teus7x.workers.dev")!
     @Published var messages: [TCMessage] = []
     @Published var pin = ""
+    @Published private(set) var chatClosed = false
+    private let lockPrefix = "🔒[FECHADO]"
+    var readOnly: Bool { chatClosed && !isAdmin }
+
+    private func acceptPin(_ value: String) {
+        chatClosed = value.hasPrefix(lockPrefix)
+        pin = chatClosed ? String(value.dropFirst(lockPrefix.count)).trimmingCharacters(in:.whitespacesAndNewlines) : value
+    }
+
+    @discardableResult
+    func updateNotice(_ value: String, closed: Bool) async -> Bool {
+        guard isAdmin, !sending else { return false }
+        let clean = value.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !clean.hasPrefix(lockPrefix) else {
+            error = "Esse início de aviso é reservado para a moderação."
+            return false
+        }
+        let next = (closed ? lockPrefix + " " : "") + clean
+        guard await adminAction("pin", ["text":next]) else { return false }
+        guard chatClosed == closed, pin == clean else {
+            error = "Não foi possível confirmar a alteração. Confira o aviso e o estado do chat."
+            return false
+        }
+        return true
+    }
     @Published var online = 0
     @Published var profile: TCProfile?
     @Published var avatars: [String:String] = [:]
@@ -227,7 +232,7 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
             try checkCurrent(id)
             guard refreshOwner == owner, revision == profileRevision, !profileSaving else { return }
             if msgRevision == messageRevision {
-                messages = s.messages; pin = s.pin; online = s.online; profile = s.me; avatars = s.avatars ?? [:]
+                messages = s.messages; acceptPin(s.pin); online = s.online; profile = s.me; avatars = s.avatars ?? [:]
             } else { refreshPending = true }
         } while refreshPending
     }
@@ -289,6 +294,7 @@ private struct TCError: LocalizedError { let message: String; var errorDescripti
         return data
     }
     private func sendPayload(_ payload: [String:String]) async -> Bool {
+        guard !readOnly else { error = "Chat fechado pelo administrador."; return false }
         guard !sending else { return false }
         guard ready, !stopped, !token.isEmpty, expiry > Date().timeIntervalSince1970 * 1000 else {
             error = "Reconectando ao chat. Tente enviar novamente em instantes."; return false
@@ -357,11 +363,7 @@ private struct TCSticker: Identifiable {
         .init(id:"skull",emoji:"💀",title:"RIP",color:.purple), .init(id:"wow",emoji:"😮",title:"EITA",color:.pink)
     ]
     var art: some View {
-        VStack(spacing:0) {
-            Text(emoji).font(.system(size:52)).shadow(color:color.opacity(0.5),radius:5)
-            Text(title).font(.system(size:12,weight:.black,design:.rounded)).foregroundStyle(.white)
-                .padding(.horizontal,7).padding(.vertical,4).background(color.opacity(0.75),in:Capsule())
-        }.padding(5).accessibilityLabel(title)
+        Text(emoji).font(.system(size:52)).padding(5).accessibilityLabel(title)
     }
 }
 
@@ -503,30 +505,189 @@ struct TeusChatView: View {
     @State private var loadingPhoto = false
     @State private var photoPreview: TCPhotoPreview?
     @State private var useLight = false
-    private let accent = Color(red: 0.95, green: 0.08, blue: 0.15)
-    private var canvas: Color { useLight ? Color(white: 0.94) : Color(red:0.055,green:0.045,blue:0.05) }
-    private var bubble: Color { useLight ? .white : Color(red:0.15,green:0.105,blue:0.115) }
-    private var ink: Color { useLight ? .black : .white }
-    private var header: some View {
-        HStack(spacing: 11) {
-            Button { dismiss() } label: { Image(systemName:"chevron.left").font(.system(size:20,weight:.bold)).frame(width:36,height:44) }
-            Image("LoginBrand").resizable().scaledToFill().frame(width:42,height:42).clipShape(Circle())
-            VStack(alignment:.leading,spacing:3) {
-                Text("Teus7x Chat").font(.system(size:18,weight:.heavy,design:.rounded)).lineLimit(1)
-                HStack(spacing:5) { Circle().fill(model.connected ? Color.green : Color.gray).frame(width:7,height:7); Text("\(model.online) online").font(.caption).lineLimit(1) }
-            }
-            Spacer(minLength:4)
-            if model.isAdmin {
-                Button { adminPin = model.pin; showAdmin = true } label: { Image(systemName:"checkmark.shield.fill").font(.system(size:22)).foregroundStyle(.white) }.accessibilityLabel("Painel ADMIN")
-            }
-            Button { useLight.toggle() } label: { Image(systemName:useLight ? "moon.fill":"sun.max.fill").font(.system(size:21)) }.accessibilityLabel("Alternar tema")
-            Button { name = model.profile?.name ?? ""; avatarDraft = nil; avatarSelection = nil; showProfile = true } label: { avatarView(model.profile?.avatar, name:model.profile?.name ?? "", color:accent, size:34) }.accessibilityLabel("Meu perfil")
-        }.foregroundStyle(.white).padding(.horizontal,12).padding(.vertical,10).background(Color(red:0.35,green:0.025,blue:0.045))
+    @State private var replyTarget: TCMessage?
+    @FocusState private var composing: Bool
+
+    private func quotedText(_ message: TCMessage) -> String {
+        let content: String
+        switch message.kind {
+        case "photo": content = "Foto"
+        case "audio": content = "Áudio"
+        case "sticker": content = "Figurinha"
+        default: content = splitReply(message.body).text
+        }
+        let line = content.split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
+        return String(line.prefix(76)) + (line.count > 76 ? "…" : "")
     }
+
+    private func splitReply(_ body: String) -> (id: Int?, text: String) {
+        guard body.hasPrefix("↪ #"), let newline = body.firstIndex(of:"\n"),
+              let space = body[..<newline].dropFirst(3).firstIndex(of:" "),
+              let id = Int(body[..<space].dropFirst(3)), id > 0,
+              body[space...].hasPrefix(" · ") else { return (nil,body) }
+        return (id,String(body[body.index(after:newline)...]))
+    }
+
+    private func quoteCard(_ original: TCMessage, own: Bool) -> some View {
+        let tint = Color.white
+        return VStack(alignment:.leading,spacing:3) {
+            Label(original.name,systemImage:"arrowshape.turn.up.left.fill")
+                .font(.footnote.bold()).lineLimit(1).foregroundStyle(tint)
+            Text(quotedText(original)).font(.subheadline).lineLimit(2).foregroundStyle(tint.opacity(0.82))
+        }
+        .padding(.vertical,5).padding(.horizontal,8)
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .background(Color(white:0.15),in:RoundedRectangle(cornerRadius:9))
+        .overlay(RoundedRectangle(cornerRadius:9).stroke(Color(white:0.24),lineWidth:0.7)).overlay(alignment:.leading) { Capsule().fill(Color.gray).frame(width:3) }
+    }
+
+    private func timeLabel(_ m:TCMessage) -> some View {
+                HStack(spacing:4) {
+                    Text(Date(timeIntervalSince1970:m.created/1000),style:.time)
+                    if m.mine { Image(systemName:"checkmark").accessibilityLabel("Enviada") }
+                }.font(.caption).monospacedDigit().foregroundStyle(Color.white.opacity(0.82))
+                .frame(alignment:.trailing)
+    }
+
+    private func messageText(_ item: TCMessage) -> some View {
+        let parsed = splitReply(item.body)
+        let original = model.messages.first { $0.id == parsed.id && $0.id < item.id }
+        let content = original == nil ? item.body : parsed.text
+        let label = Text(content).font(.body).foregroundStyle(Color.white).textSelection(.enabled)
+        return VStack(alignment:.leading,spacing:3) {
+            if let original { quoteCard(original,own:item.mine) }
+            ViewThatFits(in:.horizontal) {
+                HStack(alignment:.lastTextBaseline,spacing:7) {
+                    label
+                    timeLabel(item)
+                }.fixedSize(horizontal:true,vertical:false)
+                VStack(alignment:.trailing,spacing:2) {
+                    label.fixedSize(horizontal:false,vertical:true)
+                    timeLabel(item)
+                }
+            }
+        }
+    }
+
+    private static let emojiList = Array("😂🤣😭😍🥰😘😎🔥❤️💯👏🙏👍🥳😅😁😀😃😄😆🙂🙃😉😊😇🤩😚😋😛😜🤪😝🤑🤗🤭🫢🫣🤫🤔🫡🤐😐😑😶😏😒🙄😬🤥😌😔😪🤤😴😷🤒🤕🤢🤮🤧🥵🥶🥴😵🤯🤠🥸🤓🧐😕😟🙁☹️😮😯😲😳🥺🥹😦😧😨😰😥😢😱😖😣😞😓😩😫🥱😤😡😠🤬😈👿💀☠️🤡👻👽🤖😹😻🙈🙉🙊💋💌💘💝💖💗💓💞💕💟💔❤️‍🔥🧡💛💚💙💜🖤🤍🤎💫💥✨⭐⚡🌈🌙☀️🌹👑🏆🥇🎮🎯🚀🎉🎊🎵👀🧠💪👋🤚✋👌🤌✌️🤞🤟🤘🤙👈👉👆👇👊🤛🤜🙌🫶🤝👎🐶🐱🦊🦁🐼🍕🍔🍟🍿☕⚽🏀🇧🇷").map { String($0) }
+
+    private var emojiPanel: some View {
+        ScrollView {
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:44),spacing:1)],spacing:3) {
+                if replyTarget == nil {
+                    Button { showEmoji = false; showStickers = true } label: {
+                        Image(systemName:"square.on.square").font(.title3)
+                            .foregroundStyle(showStickers ? accent : ink).frame(width:44,height:44)
+                    }.accessibilityLabel("Figurinhas")
+                }
+                ForEach(Self.emojiList,id: \.self) { symbol in
+                    Button { draft += symbol } label: {
+                        Text(symbol).font(.system(size:28)).frame(width:44,height:44)
+                    }.buttonStyle(.plain)
+                }
+            }.padding(8)
+        }.frame(height:190).background(bubble)
+    }
+
+    private func sendReply() {
+        let text = draft
+        let original = replyTarget
+        var payload = text
+        if let original {
+            let author = original.name.split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
+            payload = "↪ #\(original.id) · \(author): \(quotedText(original))\n" + text
+        }
+        let outgoing = payload
+        Task {
+            if await model.send(outgoing) {
+                if draft == text { draft = "" }
+                if replyTarget?.id == original?.id { replyTarget = nil }
+            }
+        }
+    }
+
+    private let accent = Color(red: 0.94, green: 0.12, blue: 0.22)
+    private var canvas: Color { useLight ? Color(white:0.955) : Color.black }
+    private var bubble: Color { useLight ? .white : Color(red:0.115,green:0.115,blue:0.13) }
+    private var ink: Color { useLight ? .black : .white }
+    private var ruby: LinearGradient {
+        LinearGradient(colors:[Color(red:0.87,green:0.07,blue:0.18),Color(red:0.63,green:0.015,blue:0.105)],startPoint:.topLeading,endPoint:.bottomTrailing)
+    }
+    private var header: some View {
+        HStack(spacing:8) {
+            Button { dismiss() } label: {
+                Image(systemName:"xmark").font(.system(size:14,weight:.bold)).frame(width:32,height:32).background(ink.opacity(0.11),in:Circle()).frame(width:44,height:44).contentShape(Rectangle())
+            }.accessibilityLabel("Fechar chat")
+            Image("LoginBrand").resizable().scaledToFill().frame(width:38,height:38)
+                .clipShape(Circle()).padding(2).overlay(Circle().stroke(accent,lineWidth:1.5))
+            VStack(alignment:.leading,spacing:3) {
+                Text("Teus7x Chat").font(.system(.headline,design:.rounded).weight(.bold)).lineLimit(1).minimumScaleFactor(0.75)
+                HStack(spacing:5) {
+                    Circle().fill(model.connected ? Color.green : Color.orange).frame(width:7,height:7)
+                    Text(model.connected ? "\(model.online) online" : "Conectando…")
+                        .font(.caption).foregroundStyle(ink.opacity(0.7)).lineLimit(1)
+                }
+            }
+            Spacer(minLength:0)
+            Menu {
+                Button { useLight.toggle() } label: {
+                    Label(useLight ? "Tema escuro":"Tema claro",systemImage:useLight ? "moon.fill":"sun.max.fill")
+                }
+                if model.isAdmin {
+                    Button { adminPin = model.pin; showAdmin = true } label: {
+                        Label("Painel ADMIN",systemImage:"checkmark.shield.fill")
+                    }
+                }
+            } label: {
+                Image(systemName:"ellipsis").font(.headline).frame(width:38,height:44)
+            }.accessibilityLabel("Opções do chat")
+            Button { name = model.profile?.name ?? ""; avatarDraft = nil; avatarSelection = nil; showProfile = true } label: {
+                avatarView(model.profile?.avatar, name:model.profile?.name ?? "", color:accent, size:34).frame(width:44,height:44)
+            }.accessibilityLabel("Meu perfil")
+        }
+        .foregroundStyle(ink).padding(.horizontal,10).padding(.vertical,8)
+        .background(useLight ? Color.white : Color.black)
+        .overlay(alignment:.bottom) { Divider() }
+    }
+
+    private var conversation: some View {
+        let messages = model.messages
+        return ScrollView {
+            LazyVStack(spacing:7) {
+                if model.messages.isEmpty && model.ready {
+                    VStack(spacing:10) {
+                        Image(systemName:"bubble.left.and.bubble.right.fill").font(.largeTitle).foregroundStyle(ruby)
+                        Text("Comece a conversa").font(.headline)
+                        Text("Envie uma mensagem para o grupo.").font(.subheadline).foregroundStyle(.secondary)
+                    }.padding(.top,64).foregroundStyle(ink)
+                }
+                ForEach(Array(messages.enumerated()),id: \.element.id) { index,item in
+                    let date = Date(timeIntervalSince1970:item.created / 1000)
+                    if index == 0 || !Calendar.current.isDate(date,inSameDayAs:Date(timeIntervalSince1970:messages[index-1].created / 1000)) {
+                        Text(Calendar.current.isDateInToday(date) ? "Hoje" : Calendar.current.isDateInYesterday(date) ? "Ontem" : date.formatted(date:.abbreviated,time:.omitted))
+                            .font(.caption.weight(.semibold)).foregroundStyle(ink.opacity(0.72))
+                            .padding(.horizontal,14).padding(.vertical,6).background(bubble,in:Capsule()).padding(.vertical,5)
+                    }
+                    messageRow(item).id(item.id)
+                }
+                Color.clear.frame(height:1).id("chat-bottom")
+            }.padding(.horizontal,12).padding(.vertical,12)
+        }.scrollDismissesKeyboard(.interactively)
+        .background { TCConversationWallpaper(light:useLight) }
+    }
+
     var body: some View {
         VStack(spacing:0) {
             header
-            if !model.pin.isEmpty { HStack(alignment:.top,spacing:9) { Image(systemName:"pin.fill").foregroundStyle(accent); Text(model.pin).font(.system(size:13,weight:.semibold)).foregroundStyle(ink).frame(maxWidth:.infinity,alignment:.leading) }.padding(12).background(bubble) }
+            if !model.pin.isEmpty {
+                HStack(spacing:12) {
+                    Image(systemName:"pin.fill").foregroundStyle(accent).frame(width:34,height:34).background(accent.opacity(0.12),in:Circle())
+                    VStack(alignment:.leading,spacing:3) {
+                        Text("AVISO FIXADO").font(.system(size:10,weight:.bold)).tracking(1.1).foregroundStyle(accent)
+                        Text(model.pin).font(.subheadline).foregroundStyle(Color.white).frame(maxWidth:.infinity,alignment:.leading)
+                    }
+                }.padding(12).background(Color(white:0.205),in:RoundedRectangle(cornerRadius:16)).overlay(RoundedRectangle(cornerRadius:16).stroke(Color(white:0.24),lineWidth:0.8)).padding(.horizontal,12).padding(.top,8)
+            }
             if !model.error.isEmpty { Text(model.error).font(.caption).foregroundStyle(accent).padding(8).frame(maxWidth:.infinity) }
             if !voice.error.isEmpty { Text(voice.error).font(.caption).foregroundStyle(accent).padding(8).frame(maxWidth:.infinity) }
             if model.profile == nil {
@@ -536,15 +697,23 @@ struct TeusChatView: View {
                 Spacer()
             } else {
                 ScrollViewReader { proxy in
-                    ScrollView { LazyVStack(spacing:8) { ForEach(model.messages) { item in messageRow(item).id(item.id) }; Color.clear.frame(height:1).id("chat-bottom") }.padding(.horizontal,12).padding(.vertical,10) }
-                        .background { GeometryReader { g in ZStack { canvas; ForEach(0..<30,id:\.self) { i in Image(systemName:["heart.fill","star.fill","bolt.fill","bubble.left.fill","paperplane.fill"][i % 5]).font(.system(size:16)).foregroundStyle(ink.opacity(0.035)).position(x: CGFloat((i*79)%max(1,Int(g.size.width))),y:CGFloat((i*113)%max(1,Int(g.size.height)))) } } } }
+                    conversation
                         .onAppear { proxy.scrollTo("chat-bottom",anchor:.bottom) }
                         .onChange(of:model.messages.last?.id) { _ in withAnimation(.easeOut(duration:0.18)) { proxy.scrollTo("chat-bottom",anchor:.bottom) } }
                 }
-                if showEmoji { VStack(spacing:8) {
-                    PhotosPicker(selection:$selectedPhoto, matching:.images, photoLibrary:.shared()) { Label("Galeria de fotos",systemImage:"photo.on.rectangle").font(.system(size:14,weight:.semibold)).foregroundStyle(ink).frame(maxWidth:.infinity).padding(10) }.disabled(loadingPhoto || model.sending)
-                    HStack { ForEach(["😀","😂","🔥","❤️","👍","😎","🙌"],id:\.self) { emoji in Button(emoji) { draft += emoji; showEmoji = false }.font(.title2) } }.padding(8) }.frame(maxWidth:.infinity).background(bubble) }
-                if showStickers {
+                if model.readOnly {
+                    Label("Chat fechado pelo administrador", systemImage:"lock.fill")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(ink)
+                        .frame(maxWidth:.infinity).padding(.vertical,16).background(bubble)
+                        .onAppear {
+                            composing = false
+                            showEmoji = false
+                            showStickers = false
+                            if voice.recording { voice.finish() }
+                        }
+                } else {
+                if showEmoji { emojiPanel }
+                if showStickers && !showEmoji {
                     LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:4),spacing:8) {
                         ForEach(TCSticker.pack) { sticker in Button { Task { if await model.sendSticker(sticker.id) { showStickers = false } } } label: { sticker.art }.buttonStyle(.plain).disabled(model.sending) }
                     }.padding(8).background(bubble)
@@ -556,7 +725,7 @@ struct TeusChatView: View {
                         Button { photoDraft = nil } label: { Image(systemName:"trash").font(.title3).foregroundStyle(accent) }.disabled(model.sending).accessibilityLabel("Cancelar foto")
                         Button { photoPreview = TCPhotoPreview(image:image) } label: { Image(uiImage:image).resizable().scaledToFit().frame(width:66,height:66).clipShape(RoundedRectangle(cornerRadius:8)) }.buttonStyle(.plain)
                         Text("Foto pronta").foregroundStyle(ink); Spacer()
-                        Button { Task { if await model.sendPhoto(data) { photoDraft = nil } } } label: { Image(systemName:"paperplane.fill").foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(model.sending).accessibilityLabel("Enviar foto")
+                        Button { Task { if await model.sendPhoto(data) { photoDraft = nil } } } label: { Image(systemName:"paperplane.fill").foregroundStyle(.white).frame(width:46,height:46).background(ruby,in:Circle()).shadow(color:accent.opacity(0.22),radius:6,y:3) }.disabled(model.sending).accessibilityLabel("Enviar foto")
                     }.padding(12).background(canvas)
                 } else if voice.recording || voice.draft != nil {
                     HStack(spacing:12) {
@@ -565,22 +734,41 @@ struct TeusChatView: View {
                         Text(voice.recording ? "Gravando 0:\(String(format:"%02d",voice.seconds))" : "Áudio 0:\(String(format:"%02d",voice.duration))").foregroundStyle(ink).font(.system(.subheadline,design:.monospaced))
                         Spacer()
                         if voice.recording { Button { voice.finish() } label: { Image(systemName:"stop.fill").font(.title2).foregroundStyle(accent) }.accessibilityLabel("Parar gravação") }
-                        else { Button { if let data = voice.draft { Task { if await model.sendAudio(data,duration:voice.duration) { voice.cancel() } } } } label: { Image(systemName:"paperplane.fill").foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(model.sending).accessibilityLabel("Enviar áudio") }
+                        else { Button { if let data = voice.draft { Task { if await model.sendAudio(data,duration:voice.duration) { voice.cancel() } } } } label: { Image(systemName:"paperplane.fill").foregroundStyle(.white).frame(width:46,height:46).background(ruby,in:Circle()).shadow(color:accent.opacity(0.22),radius:6,y:3) }.disabled(model.sending).accessibilityLabel("Enviar áudio") }
                     }.padding(12).background(canvas)
                 } else {
-                    HStack(spacing:10) {
-                        Button { showEmoji.toggle(); showStickers = false } label: { Image(systemName:"plus").font(.system(size:25,weight:.medium)).foregroundStyle(accent) }.accessibilityLabel("Galeria e emojis")
-                        Button { showStickers.toggle(); showEmoji = false } label: { Image(systemName:"face.smiling").font(.system(size:23)).foregroundStyle(accent) }.accessibilityLabel("Figurinhas")
-                        TextField("Mensagem",text:$draft,axis:.vertical).lineLimit(1...4).padding(12).foregroundStyle(ink).background(bubble,in:RoundedRectangle(cornerRadius:24))
-                        if draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
-                            Button { showEmoji = false; showStickers = false; Task { await voice.begin() } } label: { Image(systemName:"mic.fill").font(.system(size:20,weight:.semibold)).foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(voice.permissionPending || model.sending).accessibilityLabel("Gravar áudio")
+                    if let target = replyTarget {
+                        HStack(spacing:6) {
+                            quoteCard(target,own:false)
+                            Button { replyTarget = nil } label: {
+                                Image(systemName:"xmark.circle.fill").font(.title3).foregroundStyle(ink.opacity(0.65)).frame(width:44,height:44)
+                            }.accessibilityLabel("Cancelar resposta").disabled(model.sending)
+                        }.padding(.leading,12).padding(.top,8)
+                    }
+                    HStack(alignment:.bottom,spacing:8) {
+                        PhotosPicker(selection:$selectedPhoto,matching:.images,photoLibrary:.shared()) {
+                            Image(systemName:"photo").font(.system(size:19,weight:.medium)).foregroundStyle(ink).frame(width:44,height:44).background(bubble,in:Circle())
+                        }.disabled(loadingPhoto || model.sending || replyTarget != nil).accessibilityLabel("Galeria")
+                        HStack(spacing:2) {
+                            TextField(replyTarget == nil ? "Mensagem" : "Sua resposta",text:$draft,axis:.vertical).focused($composing).lineLimit(1...4)
+                                .font(.body).foregroundStyle(ink).padding(.leading,15).padding(.vertical,10)
+                            Button { composing = false; showEmoji.toggle(); showStickers = false } label: {
+                                Image(systemName:showEmoji ? "xmark.circle":"face.smiling").font(.system(size:22)).frame(width:44,height:44)
+                                    .foregroundStyle(showEmoji ? accent : ink.opacity(0.65))
+                            }.accessibilityLabel("Emojis")
+                        }.background(bubble,in:RoundedRectangle(cornerRadius:22,style:.continuous))
+                         .overlay(RoundedRectangle(cornerRadius:22,style:.continuous).stroke(ink.opacity(0.07)))
+                        if replyTarget == nil && draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                            Button { showEmoji = false; showStickers = false; Task { await voice.begin() } } label: { Image(systemName:"mic.fill").font(.system(size:20,weight:.semibold)).foregroundStyle(.white).frame(width:46,height:46).background(ruby,in:Circle()).shadow(color:accent.opacity(0.22),radius:6,y:3) }.disabled(voice.permissionPending || model.sending).accessibilityLabel("Gravar áudio")
                         } else {
-                            Button { let text = draft; Task { if await model.send(text), draft == text { draft = "" } } } label: { Image(systemName:"paperplane.fill").font(.system(size:20,weight:.semibold)).foregroundStyle(.white).frame(width:46,height:46).background(accent,in:Circle()) }.disabled(model.sending).accessibilityLabel("Enviar mensagem")
+                            Button { sendReply() } label: { Image(systemName:"paperplane.fill").font(.system(size:20,weight:.semibold)).foregroundStyle(.white).frame(width:46,height:46).background(ruby,in:Circle()).shadow(color:accent.opacity(0.22),radius:6,y:3) }.disabled(model.sending || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).accessibilityLabel("Enviar mensagem")
                         }
-                    }.padding(.horizontal,12).padding(.vertical,9).background(canvas)
+                    }.padding(.horizontal,12).padding(.vertical,10).background(canvas).overlay(alignment:.top) { Divider() }
                 }
             }
+            }
         }.background(canvas.ignoresSafeArea()).preferredColorScheme(useLight ? .light:.dark)
+            .onChange(of: composing) { focused in if focused { showEmoji = false; showStickers = false } }
             .task(id: scenePhase == .active) {
                 guard scenePhase == .active else { return }
                 await model.run(key:savedKey,device:UIDevice.current.identifierForVendor?.uuidString ?? "")
@@ -654,13 +842,24 @@ struct TeusChatView: View {
         }.frame(width:size,height:size).background(color.opacity(0.8),in:Circle()).clipShape(Circle())
     }
     private func messageRow(_ m:TCMessage) -> some View {
+        let highlightAdmin = m.is_admin == 1 && !m.mine && !model.isAdmin
         let palette:[Color] = [.cyan,.pink,.purple,.green,.orange,.blue]
         let index = m.author.utf8.reduce(0) { ($0+Int($1)) % 6 }
         let color = m.is_admin == 1 ? accent : palette[index]
         return HStack(alignment:.bottom,spacing:8) {
-            if m.mine { Spacer(minLength:42) } else { avatarView(model.avatars[m.author], name:m.name, color:color, size:33) }
-            VStack(alignment:.leading,spacing:4) {
-                if !m.mine || m.is_admin == 1 { HStack(spacing:4) { Text(m.name).font(.system(size:13,weight:.bold)).foregroundStyle(color); if m.is_admin == 1 { Image(systemName:"checkmark.seal.fill").font(.caption).foregroundStyle(accent); Text("ADMIN").font(.system(size:10,weight:.bold)).foregroundStyle(accent) } } }
+            if m.mine { Spacer(minLength:42) } else { avatarView(model.avatars[m.author], name:m.name, color:color, size:28) }
+            VStack(alignment:m.mine ? .trailing : .leading,spacing:3) {
+                if !m.mine || m.is_admin == 1 {
+                    HStack(spacing:6) {
+                        Text(m.name).font(.subheadline.bold()).foregroundStyle((m.mine || highlightAdmin) ? Color.white : color).lineLimit(1)
+                        if m.is_admin == 1 {
+                            Label("ADMIN",systemImage:"checkmark.seal.fill")
+                                .font(.system(size:10,weight:.bold))
+                                .foregroundStyle(Color.white).padding(.horizontal,5).padding(.vertical,2)
+                                .background((m.mine || highlightAdmin) ? Color.black.opacity(0.26) : Color(red:0.74,green:0.035,blue:0.13),in:Capsule())
+                        }
+                    }
+                }
                 if m.kind == "sticker", let sticker = TCSticker.pack.first(where:{$0.id == m.sticker}) {
                     sticker.art
                 } else if m.kind == "photo" {
@@ -671,16 +870,40 @@ struct TeusChatView: View {
                             if voice.loadingID == m.id { ProgressView().tint(.white).frame(width:36,height:36) }
                             else { Image(systemName:voice.playingID == m.id ? "stop.fill":"play.fill").foregroundStyle(.white).frame(width:36,height:36).background(accent,in:Circle()) }
                         }.disabled(m.audio_available != 1 || voice.recording).accessibilityLabel("Reproduzir áudio")
-                        Image(systemName:"waveform").font(.title2).foregroundStyle(m.mine ? .white:ink)
-                        Text(m.audio_available == 1 ? "0:\(String(format:"%02d",m.duration ?? 0))":"Indisponível").font(.caption).foregroundStyle(m.mine ? .white:ink)
+                        Image(systemName:"waveform").font(.title2).foregroundStyle(Color.white)
+                        Text(m.audio_available == 1 ? "0:\(String(format:"%02d",m.duration ?? 0))":"Indisponível").font(.caption).foregroundStyle(Color.white)
                     }
                 } else {
-                    Text(m.body).font(.system(size:16)).foregroundStyle(m.mine ? .white:ink).textSelection(.enabled)
+                    messageText(m)
                 }
-                HStack(spacing:4) { Spacer(minLength:8); Text(Date(timeIntervalSince1970:m.created/1000),style:.time).font(.system(size:10)).foregroundStyle(m.mine ? .white.opacity(0.65):.gray); if m.mine { Image(systemName:"checkmark").font(.system(size:10)).foregroundStyle(.white.opacity(0.65)).accessibilityLabel("Enviada") } }
-            }.padding(.horizontal,12).padding(.vertical,8).frame(maxWidth:260,alignment:.leading).fixedSize(horizontal:false,vertical:true).background(m.mine ? Color(red:0.4,green:0.035,blue:0.065):bubble,in:RoundedRectangle(cornerRadius:14))
+                if m.kind == "sticker" || m.kind == "photo" || m.kind == "audio" {
+                    timeLabel(m)
+                }
+            }
+            .padding(.horizontal,10).padding(.vertical,6)
+            .background {
+                let shape = RoundedRectangle(cornerRadius:14,style:.continuous)
+                if m.mine {
+                    shape.fill(Color(red:0.025,green:0.42,blue:0.265))
+                } else if highlightAdmin {
+                    shape.fill(ruby)
+                } else {
+                    shape.fill(Color(white:0.205)).overlay(shape.stroke(Color(white:0.28),lineWidth:0.65))
+                }
+                
+            }
+            .shadow(color:Color.black.opacity(0.08),radius:4,y:2)
+            .frame(maxWidth:285,alignment:m.mine ? .trailing:.leading)
+            .fixedSize(horizontal:false,vertical:true)
             if !m.mine { Spacer(minLength:35) }
         }.contextMenu {
+            Button {
+                replyTarget = m
+                showEmoji = false
+                showStickers = false
+                composing = true
+            } label: { Label("Responder",systemImage:"arrowshape.turn.up.left") }
+            .disabled(model.sending || voice.recording || voice.draft != nil || loadingPhoto || photoDraft != nil)
             if model.isAdmin {
                 Button(role:.destructive) { Task { await model.adminAction("delete", ["id":String(m.id)]) } } label: { Label("Excluir mensagem",systemImage:"trash") }
             }
@@ -698,10 +921,20 @@ private struct TCAdminPanel: View {
         NavigationStack {
             List {
                 if model.isAdmin {
+                    Section("Permissões do chat") {
+                        Button {
+                            Task { await model.updateNotice(model.pin, closed: !model.chatClosed) }
+                        } label: {
+                            Label(model.chatClosed ? "Reabrir chat" : "Fechar chat para clientes",
+                                  systemImage:model.chatClosed ? "lock.open.fill" : "lock.fill")
+                        }
+                        Text(model.chatClosed ? "Somente administradores podem enviar mensagens." : "Clientes podem enviar mensagens.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Section("Aviso fixado") {
                         TextField("Aviso",text:$pin,axis:.vertical)
-                        Button("Fixar aviso") { Task { await model.adminAction("pin",["text":pin]) } }
-                        Button("Remover aviso") { Task { if await model.adminAction("pin",["text":""]) { pin = "" } } }
+                        Button("Fixar aviso") { Task { await model.updateNotice(pin, closed:model.chatClosed) } }
+                        Button("Remover aviso") { Task { if await model.updateNotice("", closed:model.chatClosed) { pin = "" } } }
                     }
                     Section("Mensagem oficial") {
                         TextField("Mensagem do ADMIN",text:$notice,axis:.vertical)
@@ -928,10 +1161,19 @@ struct ChatGPTHomeView: View {
         }.buttonStyle(.plain)
     }
 
+    @StateObject private var chatCalls = PhoneCallMonitor()
+
     private func send() {
         let message = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty, !loading else { return }
-        if message.caseInsensitiveCompare("external") == .orderedSame { onSubmit(message) }
+        if message.caseInsensitiveCompare("external") == .orderedSame {
+            chatCalls.refresh()
+            guard !chatCalls.blocked else {
+                draft = ""
+                return
+            }
+            onSubmit(message)
+        }
         else {
             guard let url = URL(string: endpoint), url.scheme == "https", url.host != nil else {
                 chatError = "URL da IA inválida."; return
@@ -970,3 +1212,99 @@ struct ChatGPTHomeView: View {
         sentMessages.removeAll(); draft = ""; selectedTab = 0; inputFocused = false
     }
 }
+
+import CallKit
+
+@MainActor
+private final class PhoneCallMonitor: NSObject, ObservableObject, CXCallObserverDelegate {
+    @Published private(set) var blocked = true
+    private let observer = CXCallObserver()
+
+    override init() {
+        super.init()
+        observer.setDelegate(self, queue: .main)
+        refresh()
+    }
+
+    func refresh() {
+        blocked = observer.calls.contains { !$0.hasEnded }
+    }
+
+    nonisolated func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+        Task { @MainActor [weak self] in self?.refresh() }
+    }
+}
+
+@MainActor
+private struct CallProtectedDashboard: View {
+    @StateObject private var monitor = PhoneCallMonitor()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Group {
+            if monitor.blocked {
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    VStack(spacing: 16) {
+                        Image(systemName: "phone.fill").font(.largeTitle).foregroundColor(.red)
+                        Text("Ligação em andamento").font(.title2.bold())
+                        Text("O injetor ficará disponível quando a ligação terminar.")
+                            .foregroundColor(.secondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(28)
+                }
+                .preferredColorScheme(.dark)
+            } else {
+                RoyalDashboardView()
+            }
+        }
+        .onAppear { monitor.refresh() }
+        .onChange(of: phase) { state in
+            if state == .active { monitor.refresh() }
+        }
+    }
+}
+
+private struct TCConversationWallpaper: View {
+    let light: Bool
+    private static let icons = [
+        "gamecontroller", "star", "paperplane", "bubble.left", "crown",
+        "bolt", "message", "sparkles", "headphones", "heart",
+        "music.note", "moon.stars", "target", "bubble.left.and.bubble.right", "die.face.5"
+    ]
+
+    var body: some View {
+        Canvas { context, size in
+            let area = CGRect(origin: .zero, size: size)
+            context.fill(Path(area), with: .color(light ? Color(white: 0.96) : Color.black))
+            let tint: Color = light ? Color(white: 0.81) : Color(white: 0.16)
+            let symbols = Self.icons.map { name -> GraphicsContext.ResolvedImage in
+                var image = context.resolve(Image(systemName: name))
+                image.shading = .color(tint)
+                return image
+            }
+            let rows = Int(size.height / 45) + 2
+            let columns = Int(size.width / 53) + 2
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let seed = row * 37 + column * 17 + row * column * 3
+                    let symbol = symbols[(row * 7 + column * 4 + row / 3) % symbols.count]
+                    let x = CGFloat(column * 53 + (row % 2) * 26 + seed % 9 - 4)
+                    let y = CGFloat(row * 45 + 18 + (seed * 5) % 11 - 5)
+                    let side = CGFloat(17 + (seed * 7) % 10)
+                    let scale = side / max(1, max(symbol.size.width, symbol.size.height))
+                    let w = symbol.size.width * scale
+                    let h = symbol.size.height * scale
+                    var tile = context
+                    tile.translateBy(x: x, y: y)
+                    tile.rotate(by: .degrees(Double((seed * 13) % 55 - 27)))
+                    tile.opacity = 0.72 + Double(seed % 5) * 0.07
+                    tile.draw(symbol, in: CGRect(x: -w/2, y: -h/2, width: w, height: h))
+                }
+            }
+        }
+        .clipped().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
