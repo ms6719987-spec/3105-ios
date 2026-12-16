@@ -156,8 +156,8 @@ private struct RoyalDashboardView: View {
     }
     private var listedFiles: [ListedFile] {
         guard bundledImportPrepared else { return [] }
-        let normalAsset = "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d"
-        let maxAsset = "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
+        let normalAsset = "assetindexer.dpzcmlmuumo4oalw5h6onbhz1ei~3d"
+        let maxAsset = "assetindexer.jv5ox4jagwmtes~2bqunuamjqr5s8~3d"
 
         func gameTargets(_ project: PatchProject) -> Set<String> {
             let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
@@ -182,7 +182,7 @@ private struct RoyalDashboardView: View {
                 return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") }
             }
             if category == "HOLOGRAMA" {
-                return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") }
+                return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.bmhrmcsrcu9zirdgeggtmr1deoc~3d/") }
             }
             let targets = gameTargets(project)
             return (category == "FF NORMAL" || category == "FF MAX") && targets.contains(category)
@@ -222,7 +222,7 @@ private struct RoyalDashboardView: View {
                   gameTargets(project).contains(selectedCategory) ||
                     (selectedCategory == "TEXTURA" && (project.rules.map(\.relativePath) + project.directories.map(\.relativePath)).contains(where: Self.isTextureDirectory)) ||
                     (selectedCategory == "APOSTADO" && (project.rules.map(\.relativePath) + project.directories.map(\.relativePath)).contains(where: { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") })) ||
-                    (selectedCategory == "HOLOGRAMA" && (project.rules.map(\.relativePath) + project.directories.map(\.relativePath)).contains(where: { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") })) else { return nil }
+                    (selectedCategory == "HOLOGRAMA" && (project.rules.map(\.relativePath) + project.directories.map(\.relativePath)).contains(where: { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.bmhrmcsrcu9zirdgeggtmr1deoc~3d/") })) else { return nil }
             return ListedFile(id: "project-\(item.id)", name: cleanPatchName(project.name))
         }
         // De-duplicate by stable project ID, then by normalized visible name.
@@ -259,7 +259,7 @@ private struct RoyalDashboardView: View {
 
     var body: some View {
         ZStack {
-            TeusOrbitalSky()
+            TeusOrbitalSky(showTopGlow: false)
             ScrollView {
                 VStack(spacing: 22) {
                     statusPanel
@@ -530,24 +530,18 @@ private struct RoyalDashboardView: View {
     // They are imported only when not already present; activation remains a
     // separate user action and only reports success after a real apply.
     private func sincronizacaoAutomatica() async {
-        let inicio = Date()
         while !Task.isCancelled {
             if UIApplication.shared.applicationState == .active,
-               Date().timeIntervalSince(inicio) >= 30,
-               !recursos.carregando,
-               !patchStore.isBusy,
+               !recursos.carregando, !patchStore.isBusy,
                bundledImportQueue.isEmpty,
                let device = UIDevice.current.identifierForVendor?.uuidString,
                !onlineKey.isEmpty {
                 recursos.deveConferirServidor = true
                 await recursos.atualizar(projeto: "3105", key: onlineKey, device: device, manual: false)
                 recursos.deveConferirServidor = false
-                prepareBundledImports()
-                if recursos.erro.isEmpty && patchStore.items.isEmpty {
-                    try? await Task.sleep(nanoseconds: 10_000_000_000)
-                }
             }
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            do { try await Task.sleep(nanoseconds: 60_000_000_000) }
+            catch { return }
         }
     }
 
@@ -752,7 +746,7 @@ private struct RoyalDashboardView: View {
         var found: [URL] = []
         for case let url as URL in enumerator {
             guard url.pathExtension.lowercased() == "3105",
-                  (selectedCategory == "TEXTURA" ? Self.isTextureDirectory(String(url.deletingLastPathComponent().path.drop(while: { $0 == "/" }))) : selectedCategory == "APOSTADO" ? (url.deletingLastPathComponent().path + "/").contains("/Documents/contentcache/Compulsory/ios/gameassetbundles/cache_res.GkLlYqzsX4AtTdE55sDMRh9sJOI~3D/") : selectedCategory == "HOLOGRAMA" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.p0k3ug2tfecmbhwmmv~2fu8reudik~3d/") : url.deletingLastPathComponent().pathComponents.contains(where: { component in
+                  (selectedCategory == "TEXTURA" ? Self.isTextureDirectory(String(url.deletingLastPathComponent().path.drop(while: { $0 == "/" }))) : selectedCategory == "APOSTADO" ? (url.deletingLastPathComponent().path + "/").contains("/Documents/contentcache/Compulsory/ios/gameassetbundles/cache_res.GkLlYqzsX4AtTdE55sDMRh9sJOI~3D/") : selectedCategory == "HOLOGRAMA" ? (url.deletingLastPathComponent().path.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.bmhrmcsrcu9zirdgeggtmr1deoc~3d/") : url.deletingLastPathComponent().pathComponents.contains(where: { component in
                       let name = component.lowercased()
                       return name == "assetindexer.\(assetId.lowercased())"
                   })),
@@ -1946,6 +1940,7 @@ final class RecursosOnlineSync: ObservableObject {
         return state.app == app && state.vazio
     }
     private struct Item: Decodable { let nome: String }
+    private struct VersaoRemota: Decodable { let versao: String }
 
     struct SkinPhoto: Codable {
         let nome: String
@@ -2070,6 +2065,22 @@ final class RecursosOnlineSync: ObservableObject {
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
                 return data
             }
+            let marcador = pasta.deletingLastPathComponent().appendingPathComponent(projeto + "-versao-v1.txt")
+            let versao = try JSONDecoder().decode(VersaoRemota.self, from: try await obter("versao")).versao
+            guard !versao.isEmpty else { throw URLError(.cannotParseResponse) }
+            let anteriorVersao = try? String(contentsOf: marcador, encoding: .utf8)
+            if anteriorVersao == versao,
+               let bytes = try? Data(contentsOf: indiceLocal),
+               let salvos = try? JSONDecoder().decode([String].self, from: bytes),
+               salvos.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("/") && !$0.contains("\\") && fm.fileExists(atPath: pasta.appendingPathComponent($0).path) }) {
+                if !catalogoCompleto {
+                    nomes = salvos
+                    pacotes3105 = salvos.map { pasta.appendingPathComponent($0) }.filter { $0.pathExtension.lowercased() == "3105" }
+                    catalogoCompleto = true
+                    revisao3105 += 1
+                }
+                return
+            }
             let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
             guard Set(items.map { $0.nome.lowercased() }).count == items.count,
                   items.allSatisfy({ !$0.nome.isEmpty && !$0.nome.contains("/") && !$0.nome.contains("\\") && !$0.nome.contains("\0") }) else {
@@ -2176,6 +2187,7 @@ final class RecursosOnlineSync: ObservableObject {
                 throw error
             }
             try? fm.removeItem(at: anterior)
+            try versao.write(to: marcador, atomically: true, encoding: .utf8)
             nomes = baixados.sorted()
             if projeto == "3105" {
                 catalogoCompleto = true

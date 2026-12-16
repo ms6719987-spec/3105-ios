@@ -372,6 +372,7 @@ struct LicenseGateCloudflare<Content: View>: View {
 }
 
 struct TeusOrbitalSky: View {
+    var showTopGlow: Bool = true
     @Environment(\.accessibilityReduceMotion) private var reduceOrbitalMotion
     @Environment(\.scenePhase) private var orbitalPhase
 
@@ -402,8 +403,14 @@ struct TeusOrbitalSky: View {
                     context.fill(Path(ellipseIn: rect), with: .color(Color.red.opacity(0.35 + 0.65 * pulse)))
                 }
             }
-            .background(RadialGradient(colors: [Color(red: 0.29, green: 0, blue: 0.03), .black],
-                                       center: .top, startRadius: 0, endRadius: 460))
+            .background {
+                if showTopGlow {
+                    RadialGradient(colors: [Color(red: 0.29, green: 0, blue: 0.03), .black],
+                                   center: .top, startRadius: 0, endRadius: 460)
+                } else {
+                    Color.black
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .all)
