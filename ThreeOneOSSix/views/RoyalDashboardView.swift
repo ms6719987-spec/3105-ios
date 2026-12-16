@@ -14,9 +14,9 @@ struct RoyalDashboardView: View {
     @State private var actionError: String?
     @State private var actionSuccess: String?
 
-    private let red = Color(red: 1, green: 0, blue: 0)
+    private let red = Color(red: 0.560, green: 0.000, blue: 1.000)
     private let panel = Color.clear
-    private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
+    private let outline = Color(red: 0.161, green: 0.035, blue: 0.260)
     private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("HOLOGRAMA", "gamecontroller.fill"), ("TEXTURA", "gearshape.fill")]
 
     private func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
@@ -356,11 +356,11 @@ struct RoyalDashboardView: View {
                 Task { await atualizar(true) }
             } label: {
                 HStack(spacing: 8) {
-                    if importing { ProgressView().tint(.red) }
+                    if importing { ProgressView().tint(.purple) }
                     else { Image(systemName: "arrow.clockwise") }
                     Text(importing ? "Atualizando…" : "Atualizar")
                 }
-                .font(.headline).foregroundStyle(.red)
+                .font(.headline).foregroundStyle(.purple)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
             }
@@ -921,8 +921,7 @@ private struct CommunityLinksButton: View {
     }
 
     private static let invitations: [(String,String)] = [
-        ("Grupo de chat", "https://chat.whatsapp.com/GqofVhibOEC5xQOHjH9a17?s=cl&p=i&iam=2"),
-        ("Canal de atualizações", "https://whatsapp.com/channel/0029VbDxKHz11ulJbTQFFV0P")
+        ("Canal de atualizações", "https://whatsapp.com/channel/0029Vb840uUJENy2sb7y2i1R")
     ]
 
     private var groups: [Community] {
@@ -933,7 +932,7 @@ private struct CommunityLinksButton: View {
     }
 
     @State private var showing = false
-    private let crimson = Color(red:0.87,green:0.035,blue:0.105)
+    private let crimson = Color(red:0.503,green:0.035,blue:0.870)
 
     var body: some View {
         Button { showing = true } label: {
@@ -945,7 +944,7 @@ private struct CommunityLinksButton: View {
             }
             .foregroundStyle(.white).padding(.horizontal,18)
             .frame(maxWidth:.infinity,minHeight:54)
-            .background(LinearGradient(colors:[crimson,Color(red:0.58,green:0.01,blue:0.06)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:17,style:.continuous))
+            .background(LinearGradient(colors:[crimson,Color(red:0.329,green:0.010,blue:0.580)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:17,style:.continuous))
         }
         .buttonStyle(.plain)
         .sheet(isPresented:$showing) {

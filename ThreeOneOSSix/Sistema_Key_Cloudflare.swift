@@ -151,17 +151,17 @@ struct LicenseGateCloudflare<Content: View>: View {
 
     private func orbitalLights(_ d: CGFloat, time: Double) -> some View {
         ZStack {
-            Ellipse().stroke(Color.red, lineWidth: 0.9)
+            Ellipse().stroke(Color.purple, lineWidth: 0.9)
             ForEach(0..<3, id: \.self) { i in
                 let angle = time * (2.0 * Double.pi / 8.0) + Double(i) * (2.0 * Double.pi / 3.0)
                 Circle().fill(Color.white).frame(width: 5, height: 5)
-                    .shadow(color: .red, radius: 3)
-                    .shadow(color: .red, radius: 6)
+                    .shadow(color: .purple, radius: 3)
+                    .shadow(color: .purple, radius: 6)
                     .offset(x: d * 0.8 * CGFloat(cos(angle)), y: d * 0.25 * CGFloat(sin(angle)))
             }
         }
         .frame(width: d * 1.6, height: d * 0.5)
-        .shadow(color: .red, radius: 5)
+        .shadow(color: .purple, radius: 5)
         .rotationEffect(.degrees(-28))
     }
 
@@ -169,8 +169,8 @@ struct LicenseGateCloudflare<Content: View>: View {
         ZStack {
             Image("LoginBrand").resizable().scaledToFill()
                 .frame(width: d, height: d).clipShape(Circle())
-                .overlay(Circle().stroke(Color.red.opacity(0.65), lineWidth: 0.7))
-                .shadow(color: .red.opacity(0.25), radius: 20)
+                .overlay(Circle().stroke(Color.purple.opacity(0.65), lineWidth: 0.7))
+                .shadow(color: .purple.opacity(0.25), radius: 20)
             TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: orbitalPaused)) { tick in
                 orbitalLights(d, time: reduceOrbitalMotion ? 0.0 : tick.date.timeIntervalSinceReferenceDate)
             }
@@ -188,13 +188,13 @@ struct LicenseGateCloudflare<Content: View>: View {
                         VStack(spacing: 14) {
                             VStack(spacing: 6) {
                                 Text("EXTERNAL").font(.system(size: 32, weight: .heavy, design: .rounded))
-                                    .foregroundColor(.red)
+                                    .foregroundColor(.purple)
                                 Text("Entrar na sua conta").foregroundColor(.white.opacity(0.9))
                             }
                         HStack(spacing: 14) {
                             Image(systemName: "key.fill")
                                 .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(Color(red: 1, green: 0.22, blue: 0.26))
+                                .foregroundColor(Color(red: 0.657, green: 0.220, blue: 1.000))
 
                             TextField("Sua chave", text: $key)
                                 .textInputAutocapitalization(.characters)
@@ -227,7 +227,7 @@ struct LicenseGateCloudflare<Content: View>: View {
 
                             .frame(maxWidth: 232, minHeight: 44)
                             .foregroundColor(.white)
-                            .background(Capsule().fill(Color.red))
+                            .background(Capsule().fill(Color.purple))
                         }
                         .disabled(busy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if !message.isEmpty { avisoLogin }
@@ -394,14 +394,14 @@ struct TeusOrbitalSky: View {
                                       width: radius*2, height: radius*2)
                     if i % 7 == 0 {
                         context.fill(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)),
-                                     with: .color(Color.red.opacity(0.16 * pulse)))
+                                     with: .color(Color.purple.opacity(0.16 * pulse)))
                     }
-                    context.fill(Path(ellipseIn: rect), with: .color(Color.red.opacity(0.35 + 0.65 * pulse)))
+                    context.fill(Path(ellipseIn: rect), with: .color(Color.purple.opacity(0.35 + 0.65 * pulse)))
                 }
             }
             .background {
                 if showTopGlow {
-                    RadialGradient(colors: [Color(red: 0.29, green: 0, blue: 0.03), .black],
+                    RadialGradient(colors: [Color(red: 0.162, green: 0.000, blue: 0.290), .black],
                                    center: .top, startRadius: 0, endRadius: 460)
                 } else {
                     Color.black
