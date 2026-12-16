@@ -17,7 +17,8 @@ struct RoyalDashboardView: View {
     private let red = Color(red: 1, green: 0, blue: 0)
     private let panel = Color.clear
     private let outline = Color(red: 0.26, green: 0.035, blue: 0.055)
-    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("TEXTURA", "gearshape.fill")]
+    private let background = Color.black
+    private let categories: [(String, String)] = [("FF NORMAL", "crown.fill"), ("FF MAX", "crown.fill"), ("APOSTADO", "bolt.fill"), ("TEXTURA", "gearshape.fill")]
 
     private func font(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
 
@@ -48,34 +49,76 @@ struct RoyalDashboardView: View {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private func cardImage(_ item: PatchLibraryItem) -> String {
+        guard selectedCategory == "TEXTURA" else { return "HSCardIcon" }
+        return ["PERS - DIMITRI": "DimitriSkin", "PERS - ALOK 22": "Alok22Skin",
+                "PERS - ALOK 2": "AlokSkin", "PERS - SANTINO": "SantinoSkin"][displayName(item)] ?? "HSCardIcon"
+    }
+
     private static func isTextureDirectory(_ path: String) -> Bool {
         let expected = "documents/contentcache/optional/ios/optionalavatarres/gameassetbundles/"
         let normalized = path.replacingOccurrences(of: "\\", with: "/").lowercased()
-        let marker = normalized.range(of: expected)
-        guard let marker else { return false }
-        return marker.lowerBound == normalized.startIndex && normalized.count > expected.count
+        return normalized.hasPrefix(expected) && normalized.count > expected.count
     }
 
     private func matchesCategory(_ item: PatchLibraryItem) -> Bool {
-        guard let project = item.project else { return false }
-        let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
-        if selectedCategory == "TEXTURA" { return paths.contains(where: Self.isTextureDirectory) }
-        if selectedCategory == "HOLOGRAMA" {
-            return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/optional/ios/gameassetbundles/shaders.bmhrmcsrcu9zirdgeggtmr1deoc~3d/") }
+        let normal = "assetindexer.u6zffc4yir3dslnj3cxvygaqz58~3d"
+        let maximo = "assetindexer.yj~2fw7eku5prkvg51nrkyx4lxid8~3d"
+        func destinos(_ project: PatchProject) -> Set<String> {
+            let paths = project.rules.map(\.relativePath) + project.directories.map(\.relativePath)
+            var result = Set<String>()
+            for path in paths {
+                for part in path.lowercased().split(separator: "/") {
+                    if String(part) == maximo { result.insert("FF MAX") }
+                    if String(part) == normal { result.insert("FF NORMAL") }
+                }
+            }
+            if result.isEmpty {
+                let apps = project.rules.map(\.bundleID) + project.directories.map(\.bundleID)
+                for app in apps {
+                    switch app.lowercased().components(separatedBy: ".").last ?? "" {
+                    case "freefiremax": result.insert("FF MAX")
+                    case "freefireth", "freefire": result.insert("FF NORMAL")
+                    default: break
+                    }
+                }
+            }
+            return result
         }
-        guard selectedCategory == "FF NORMAL" || selectedCategory == "FF MAX" else { return false }
-        let expected = selectedCategory == "FF NORMAL" ? "assetindexer.dpzcmlmuumo4oalw5h6onbhz1ei~3d" : "assetindexer.jv5ox4jagwmtes~2bqunuamjqr5s8~3d"
-        return paths.contains { $0.lowercased().split(separator: "/").contains(Substring(expected)) }
+        let name = (nomeOnline(item) ?? item.packageURL.deletingPathExtension().lastPathComponent).lowercased()
+        let paths = (item.project?.rules.map(\.relativePath) ?? []) + (item.project?.directories.map(\.relativePath) ?? [])
+        let parts = Set(paths.flatMap { $0.lowercased().split(separator: "/").map { String($0) } })
+        if selectedCategory == "TEXTURA" {
+            return paths.contains(where: Self.isTextureDirectory)
+        }
+        
+        if selectedCategory == "APOSTADO" {
+            return paths.contains { ("/" + $0.lowercased() + "/").contains("/documents/contentcache/compulsory/ios/gameassetbundles/cache_res.gkllyqzsx4attde55sdmrh9sjoi~3d/") }
+        }
+        if let project = item.project {
+            return destinos(project).contains(selectedCategory)
+        }
+        return false
     }
+
 
     private func nomeOnline(_ item: PatchLibraryItem) -> String? {
         item.origin?.repositoryName == "KV 3106" ? sync.onlineNames[item.id] : nil
     }
 
     private func sincronizacaoAutomatica() async {
-        sync.deveConferirServidor = true
-        defer { sync.deveConferirServidor = false }
-        await atualizar(false)
+        let inicio = Date()
+        while !Task.isCancelled {
+            if UIApplication.shared.applicationState == .active,
+               Date().timeIntervalSince(inicio) >= 30,
+               !sync.carregando, !importing, !store.isBusy, store.passwordRequest == nil,
+               workingIDs.isEmpty {
+                sync.deveConferirServidor = true
+                await atualizar(false)
+                sync.deveConferirServidor = false
+            }
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+        }
     }
 
     @MainActor private func atualizar(_ manual: Bool) async {
@@ -89,9 +132,12 @@ struct RoyalDashboardView: View {
         let anterior = sync.revisao3106
         await sync.atualizar(projeto: "3106", key: savedKey, device: device, manual: manual)
         guard sync.revisao3106 != anterior, sync.catalogoCompleto else { return }
+        guard !sync.pacotes3106.isEmpty else {
+            sync.aviso("O catálogo não trouxe pacotes .3106 válidos. Os arquivos atuais foram mantidos.")
+            return
+        }
         var names = [UUID:String]()
         var completo = true
-        var pendentes = [String]()
         do {
             while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
             for url in sync.pacotes3106 {
@@ -104,9 +150,9 @@ struct RoyalDashboardView: View {
                     if try PatchProjectLibrary.readPackage(at: item.packageURL) == data {
                         if !sync.gerenciado(item), !item.isAuthorCopy, !isFileActive(item) {
                             let origin = sync.origem(data)
-                            guard store.importPackage(data: data, origin: origin) else { completo = false; pendentes.append(url.lastPathComponent); continue }
+                            guard store.importPackage(data: data, origin: origin) else { completo = false; break }
                             while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
-                            if !store.items.contains(where: { $0.id == id && $0.origin == origin }) { completo = false; pendentes.append(url.lastPathComponent) }
+                            if !store.items.contains(where: { $0.id == id && $0.origin == origin }) { completo = false }
                         }
                         continue
                     }
@@ -117,15 +163,12 @@ struct RoyalDashboardView: View {
                     }
                 }
                 let origin = sync.origem(data)
-                guard store.importPackage(data: data, origin: origin) else { completo = false; pendentes.append(url.lastPathComponent); continue }
+                guard store.importPackage(data: data, origin: origin) else { completo = false; break }
                 while store.isBusy || store.passwordRequest != nil { try await Task.sleep(nanoseconds: 100_000_000) }
                 if !store.items.contains(where: { $0.id == id && $0.origin == origin }) {
                     completo = false
-                    pendentes.append(url.lastPathComponent)
+                    sync.aviso("Importação incompleta. Toque em Atualizar para tentar novamente.")
                 }
-            }
-            if !pendentes.isEmpty {
-                sync.aviso("Importação pendente (\(pendentes.count) de \(names.count)): " + pendentes.joined(separator: ", "))
             }
             sync.onlineNames = names
             try Task.checkCancellation()
@@ -143,27 +186,34 @@ struct RoyalDashboardView: View {
     }
 
     private var listedFiles: [PatchLibraryItem] {
-        return store.items.filter { matchesCategory($0) }
-            .sorted { displayName($0).localizedStandardCompare(displayName($1)) == .orderedAscending }
+        var seen = Set<String>()
+        return store.items.filter { item in
+            guard matchesCategory(item) else { return false }
+            let key = displayName(item).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                .lowercased()
+                .replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
+            return seen.insert(key).inserted
+        }.sorted { displayName($0).localizedStandardCompare(displayName($1)) == .orderedAscending }
     }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                TeusOrbitalSky(showTopGlow: false)
+                background.ignoresSafeArea()
                 ScrollView {
                     VStack(spacing: 22) {
                         statusPanel
                         categoryPanel
                     }
                     .padding(.horizontal, 18)
-                    .padding(.top, 54)
+                    .padding(.top, 20)
                     .padding(.bottom, 112)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
             .patchStorePresentation(store)
             .task {
+                await atualizar(false)
                 await sincronizacaoAutomatica()
             }
             .alert(actionSuccess != nil ? "FEITO" : "Arquivo", isPresented: Binding(
@@ -304,16 +354,14 @@ struct RoyalDashboardView: View {
                     ForEach(listedFiles) { item in
                         Button { toggleFile(item) } label: {
                             HStack(spacing: 14) {
-                                let photo = selectedCategory == "TEXTURA" ? nomeOnline(item).flatMap { sync.skin($0 + ".3106") } : nil
-                                let title = photo?.titulo ?? ""
-                                CatalogSkinIcon(photo: photo, texture: selectedCategory == "TEXTURA")
-                                    .padding(2)
+                                Image(cardImage(item))
+                                    .resizable().scaledToFit().padding(2)
                                     .frame(width: selectedCategory == "TEXTURA" ? 64 : 47, height: selectedCategory == "TEXTURA" ? 80 : 47)
                                     .background(Color.black,
                                                 in: RoundedRectangle(cornerRadius: 11))
                                     .overlay(RoundedRectangle(cornerRadius: 11).stroke(outline.opacity(selectedCategory == "TEXTURA" ? 0 : 1)))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(title.isEmpty ? (displayName(item) == "PERS - ALOK 22" ? "PERS - ALOK 2" : displayName(item)) : title).font(.system(size: 14, weight: .black, design: .rounded)).tracking(0.3).foregroundStyle(.white)
+                                    Text(displayName(item) == "PERS - ALOK 22" ? "PERS - ALOK 2" : displayName(item)).font(.system(size: 14, weight: .black, design: .rounded)).tracking(0.3).foregroundStyle(.white)
                                         .lineLimit(3).multilineTextAlignment(.leading)
                                     Text(selectedCategory == "TEXTURA" ? "SKIN / TEXTURAS" : selectedCategory).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(red)
                                 }
@@ -348,7 +396,7 @@ struct RoyalDashboardView: View {
                                     .allowsHitTesting(false)
                                 }
                         }.buttonStyle(.plain)
-                        .disabled(importing || !workingIDs.isEmpty)
+                        .disabled(importing || workingIDs.contains(item.id))
                     }
                 }
             }
@@ -367,7 +415,6 @@ struct RoyalDashboardView: View {
             .buttonStyle(.plain)
             .disabled(importing || store.isBusy || !workingIDs.isEmpty)
             if !sync.erro.isEmpty { Text(sync.erro).font(.caption).foregroundStyle(.red) }
-            CommunityLinksButton()
         }
         .padding(20)
         .background(panel, in: RoundedRectangle(cornerRadius: 28))
@@ -385,7 +432,7 @@ struct RoyalDashboardView: View {
 
     @MainActor
     private func toggleFile(_ item: PatchLibraryItem) {
-        guard workingIDs.isEmpty, !importing else { return }
+        guard !workingIDs.contains(item.id) else { return }
         if item.isLocked {
             store.requestUnlock(for: item)
             return
@@ -620,7 +667,6 @@ final class RecursosOnlineSync: ObservableObject {
     @Published var onlineNames: [UUID: String] = [:]
     func aviso(_ texto: String) { erro = texto }
     var iniciado = false
-    private var ultimaConferencia: Date?
     var deveConferirServidor = false
     private(set) var catalogoCompleto = false
     func origem(_ data: Data) -> PatchPackageOrigin {
@@ -634,114 +680,17 @@ final class RecursosOnlineSync: ObservableObject {
         return fonte == origem(data)
     }
     func pendente() {
-        let aviso = "Arquivo ativo ou local preservado. Desative os ativos e toque em Atualizar."
+        let aviso = "Pacote ativo ou local preservado."
         if erro != aviso { erro = aviso }
     }
     private(set) var pacotes3106: [URL] = []
     @Published private(set) var revisao3106 = 0
-    private struct EstadoVazio: Decodable {
-        let app: String
-        let vazio: Bool
-    }
-    private func confirmarVazio(_ app: String, key: String, device: String) async throws -> Bool {
-        var req = URLRequest(url: URL(string: "https://teus7x-api.teus7x.workers.dev/validate")!,
-                             cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONEncoder().encode(["key":key, "device":device, "confirmarVazio":app])
-        let (data, response) = try await URLSession.shared.data(for: req)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
-        let state = try JSONDecoder().decode(EstadoVazio.self, from: data)
-        return state.app == app && state.vazio
-    }
     private struct Item: Decodable { let nome: String }
     private struct VersaoPublicada: Decodable { let versao: String }
 
-    struct SkinPhoto: Codable {
-        let nome: String
-        let titulo: String
-        let jpg: Data
-        let rev: String
-    }
-    private struct SkinDelta: Decodable {
-        let rev: String
-        let nome: String?
-        let titulo: String?
-        let jpg: Data?
-    }
-    private struct PhotoPage: Decodable {
-        let fotos: [SkinDelta]
-        let cursor: String?
-    }
-    private struct PhotoQuery: Encodable {
-        let key: String
-        let device: String
-        let fotosApp: String
-        let conhecidas: [String: Bool]
-        let cursor: String?
-    }
-    @Published private var photos: [String: SkinPhoto] = [:]
-    private var requestedPhotos = false
-    private var photoJob: Task<Void, Never>?
-    func skin(_ filename: String) -> SkinPhoto? {
-        photos[filename.precomposedStringWithCanonicalMapping.lowercased()]
-    }
-    private func refreshPhotos(app: String, key: String, device: String, manual: Bool) {
-        guard manual || !requestedPhotos else { return }
-        requestedPhotos = true
-        photoJob?.cancel()
-        photoJob = Task { [weak self] in
-            guard let self else { return }
-            let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-                .appendingPathComponent("skin-photos-" + app + ".json")
-            if photos.isEmpty, let file, let raw = try? Data(contentsOf: file),
-               let saved = try? JSONDecoder().decode([String: SkinPhoto].self, from: raw) {
-                photos = saved
-            }
-            let prior = Dictionary(photos.values.map { ($0.rev, $0) }, uniquingKeysWith: { a, _ in a })
-            var updated: [String: SkinPhoto] = [:]
-            var cursor: String?
-            var seen = Set<String>()
-            do {
-                repeat {
-                    try Task.checkCancellation()
-                    var req = URLRequest(url: URL(string: "https://teus7x-api.teus7x.workers.dev/validate")!,
-                                         cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-                    req.httpMethod = "POST"
-                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    req.httpBody = try JSONEncoder().encode(PhotoQuery(key: key, device: device, fotosApp: app,
-                        conhecidas: prior.mapValues { _ in true }, cursor: cursor))
-                    let (raw, response) = try await URLSession.shared.data(for: req)
-                    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-                    let page = try JSONDecoder().decode(PhotoPage.self, from: raw)
-                    for item in page.fotos {
-                        let photo: SkinPhoto
-                        if let cached = prior[item.rev] { photo = cached }
-                        else if let nome = item.nome, let data = item.jpg, data.count <= 75000,
-                                let image = UIImage(data: data), image.size.width == 256, image.size.height == 256 {
-                            photo = SkinPhoto(nome: nome, titulo: item.titulo ?? "", jpg: data, rev: item.rev)
-                        } else { throw URLError(.cannotDecodeContentData) }
-                        updated[photo.nome.precomposedStringWithCanonicalMapping.lowercased()] = photo
-                    }
-                    cursor = page.cursor
-                    if let cursor, !seen.insert(cursor).inserted { throw URLError(.badServerResponse) }
-                } while cursor != nil
-                try Task.checkCancellation()
-                photos = updated
-                if let file, let bytes = try? JSONEncoder().encode(updated) {
-                    try? bytes.write(to: file, options: .atomic)
-                }
-            } catch {
-                if !Task.isCancelled { requestedPhotos = false }
-            }
-        }
-    }
-
     func atualizar(projeto: String, key: String, device: String, manual: Bool) async {
         guard !carregando, !key.isEmpty, !device.isEmpty, projeto == "3106" else { return }
-        refreshPhotos(app: projeto, key: key, device: device, manual: manual)
         carregando = true
-        catalogoCompleto = false
         erro = ""
         defer { carregando = false }
         do {
@@ -755,32 +704,15 @@ final class RecursosOnlineSync: ObservableObject {
                 request.setValue(Data(key.utf8).base64EncodedString(), forHTTPHeaderField: "x-license-key")
                 request.setValue(device, forHTTPHeaderField: "x-device-id")
                 let (data, response) = try await URLSession.shared.data(for: request)
-                if nome == "catalogo", (response as? HTTPURLResponse)?.statusCode == 409 {
-                    return Data("[]".utf8) // A confirmação independente abaixo continua obrigatória.
-                }
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
                 return data
             }
             let chaveVersao = "recursos.publicacao." + projeto
             let versao = try JSONDecoder().decode(VersaoPublicada.self, from: try await obter("versao")).versao
             guard !versao.isEmpty else { throw URLError(.cannotParseResponse) }
-            let versaoIgual = UserDefaults.standard.string(forKey: chaveVersao) == versao
-            let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
-            guard Set(items.map { $0.nome.lowercased() }).count == items.count,
-                  items.allSatisfy({ !$0.nome.isEmpty && !$0.nome.contains("/") && !$0.nome.contains("\\") && !$0.nome.contains("\0") }) else {
-                throw URLError(.cannotParseResponse)
-            }
-            if items.isEmpty {
-                guard try await confirmarVazio(projeto, key: key, device: device) else {
-                    erro = "Catálogo vazio ainda não confirmado pelo painel. Tente atualizar novamente."
-                    return
-                }
-            }
-            if !manual, versaoIgual,
-               let rawIndex = try? Data(contentsOf: indiceLocal),
-               let salvos = try? JSONDecoder().decode([String].self, from: rawIndex),
-               Set(salvos) == Set(items.map { $0.nome }),
-               salvos.allSatisfy({ fm.fileExists(atPath: pasta.appendingPathComponent($0).path) }) {
+            if UserDefaults.standard.string(forKey: chaveVersao) == versao,
+               fm.fileExists(atPath: indiceLocal.path) {
+                let salvos = try JSONDecoder().decode([String].self, from: Data(contentsOf: indiceLocal))
                 let disponiveis = salvos.filter { nome in
                     !nome.isEmpty && nome != "." && nome != ".." &&
                     !nome.contains("/") && !nome.contains("\\") && !nome.contains("\0") &&
@@ -791,13 +723,17 @@ final class RecursosOnlineSync: ObservableObject {
                     catalogoCompleto = disponiveis.count == salvos.count
                     pacotes3106 = disponiveis.map { pasta.appendingPathComponent($0) }
                         .filter { $0.pathExtension.lowercased() == "3106" }
-                    ultimaConferencia = Date()
-                    revisao3106 += 1
+                    if revisao3106 == 0 { revisao3106 += 1 }
                 }
                 if disponiveis.count != salvos.count {
                     erro = "Faltam arquivos locais. Toque em Atualizar."
                 }
                 return
+            }
+            let items = try JSONDecoder().decode([Item].self, from: try await obter("catalogo"))
+            guard Set(items.map { $0.nome.lowercased() }).count == items.count,
+                  items.allSatisfy({ !$0.nome.isEmpty && !$0.nome.contains("/") && !$0.nome.contains("\\") && !$0.nome.contains("\0") }) else {
+                throw URLError(.cannotParseResponse)
             }
             let raiz = pasta.deletingLastPathComponent()
             let temporaria = raiz.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -874,6 +810,10 @@ final class RecursosOnlineSync: ObservableObject {
                 return
             }
             let pacotes = baixados.filter { ($0 as NSString).pathExtension.lowercased() == "3106" }
+            guard !items.isEmpty, !pacotes.isEmpty else {
+                erro = "O catálogo não trouxe pacotes .3106 válidos. Os arquivos atuais foram mantidos."
+                return
+            }
             var ids = Set<UUID>()
             for nome in pacotes {
                 let bytes = try PatchProjectLibrary.readPackage(at: temporaria.appendingPathComponent(nome))
@@ -898,7 +838,6 @@ final class RecursosOnlineSync: ObservableObject {
             nomes = baixados.sorted()
             if projeto == "3106" {
                 catalogoCompleto = true
-                ultimaConferencia = Date()
                 pacotes3106 = pacotes.map { pasta.appendingPathComponent($0) }
                 revisao3106 += 1
             }
@@ -906,101 +845,3 @@ final class RecursosOnlineSync: ObservableObject {
     }
 }
 
-
-private struct CommunityLinksButton: View {
-    private struct Community: Identifiable {
-        let name: String
-        let url: URL
-        var id: String { url.absoluteString }
-        var icon: String {
-            let host = url.host?.lowercased() ?? ""
-            if host == "t.me" || host == "telegram.me" { return "paperplane.fill" }
-            if host.hasSuffix("whatsapp.com") { return "phone.bubble.left.fill" }
-            return "person.2.fill"
-        }
-    }
-
-    private static let invitations: [(String,String)] = [
-        ("Grupo de chat", "https://chat.whatsapp.com/GqofVhibOEC5xQOHjH9a17?s=cl&p=i&iam=2"),
-        ("Canal de atualizações", "https://whatsapp.com/channel/0029VbDxKHz11ulJbTQFFV0P")
-    ]
-
-    private var groups: [Community] {
-        Self.invitations.compactMap { name, link in
-            guard let url = URL(string:link), url.scheme == "https", url.host != nil else { return nil }
-            return Community(name:name,url:url)
-        }
-    }
-
-    @State private var showing = false
-    private let crimson = Color(red:0.87,green:0.035,blue:0.105)
-
-    var body: some View {
-        Button { showing = true } label: {
-            HStack(spacing:12) {
-                Image(systemName:"person.3.fill").font(.title3)
-                Text("Meus grupos").font(.system(.headline,design:.rounded))
-                Spacer()
-                Image(systemName:"chevron.up").font(.footnote.bold())
-            }
-            .foregroundStyle(.white).padding(.horizontal,18)
-            .frame(maxWidth:.infinity,minHeight:54)
-            .background(LinearGradient(colors:[crimson,Color(red:0.58,green:0.01,blue:0.06)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:17,style:.continuous))
-        }
-        .buttonStyle(.plain)
-        .sheet(isPresented:$showing) {
-            VStack(spacing:18) {
-                HStack {
-                    Text("Meus grupos").font(.title2.bold())
-                    Spacer()
-                    Button { showing = false } label: {
-                        Image(systemName:"xmark.circle.fill").font(.title2).foregroundStyle(.secondary).frame(width:44,height:44)
-                    }.accessibilityLabel("Fechar")
-                }
-                ScrollView {
-                    VStack(spacing:12) {
-                        if groups.isEmpty {
-                            Text("Os convites estarão disponíveis em breve.").foregroundStyle(.secondary).padding(.top,24)
-                        }
-                        ForEach(groups) { group in
-                            Link(destination:group.url) {
-                                HStack(spacing:12) {
-                                    Image(systemName:group.icon).foregroundStyle(.white).frame(width:40,height:40).background(crimson,in:Circle())
-                                    VStack(alignment:.leading,spacing:4) {
-                                        Text(group.name).font(.headline).foregroundStyle(.white)
-                                        Text(group.url.host ?? "").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName:"arrow.up.right").foregroundStyle(.white)
-                                }.padding(14).background(Color(white:0.11),in:RoundedRectangle(cornerRadius:18))
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            .padding(20).background(Color(white:0.05).ignoresSafeArea())
-            .presentationDetents([.medium,.large]).presentationDragIndicator(.visible)
-            .preferredColorScheme(.dark)
-        }
-    }
-}
-
-private struct CatalogSkinIcon: View {
-    let photo: RecursosOnlineSync.SkinPhoto?
-    let texture: Bool
-    var body: some View {
-        Group {
-            if let photo, let image = UIImage(data: photo.jpg) {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .frame(width: 60, height: 60)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-            } else if texture {
-                Image("LoginBrand").resizable().interpolation(.high).scaledToFit()
-                    .frame(width: 60, height: 60)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-            } else {
-                Image("HSCardIcon").resizable().scaledToFit()
-            }
-        }.accessibilityHidden(true)
-    }
-}
