@@ -722,7 +722,6 @@ private struct RoyalDashboardView: View {
     private nonisolated static func isHologramPath(_ path: String) -> Bool {
         let normalized = path.lowercased()
         return normalized.contains("optionalavatarres_commonab_shader.huqjngnfgzzlkb4fsl7l9fg0are~3d")
-            || normalized.contains("shaders.bmhrmcsrcu9zirdgeggtmr1deoc~3d")
     }
 
     private nonisolated static func isTextureDirectory(_ path: String) -> Bool {
