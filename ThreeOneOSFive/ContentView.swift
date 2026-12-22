@@ -164,10 +164,6 @@ private struct RoyalDashboardView: View {
                   let project = existing.project else { continue }
             let url = entry.url
             let baseName = url.deletingPathExtension().lastPathComponent
-            // The Holograma tab is hidden; keep its named files out of other tabs.
-            let namedHologram = baseName.trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased().hasSuffix("holograma")
-            guard !namedHologram else { continue }
             let targets = categoriesForProject(project)
             guard !targets.isEmpty else { continue }
             let name = cleanPatchName(baseName.replacingOccurrences(of: " APOSTADO", with: ""))
